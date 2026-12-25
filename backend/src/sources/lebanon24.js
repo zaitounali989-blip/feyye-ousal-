@@ -7,7 +7,9 @@ const FEEDS = [
   { url: 'https://www.lebanon24.com/Rss/News/1/لبنان', worldwide: false },
 ];
 const parser = new XMLParser({ ignoreAttributes: true, parseTagValue: false, htmlEntities: true });
-const clean = (s) => String(s ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = (s) => String(s ?? '').replace(/<[^>]+>/g, ' ')
+  .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+  .replace(/^"?لبنان ?24"?\s*:\s*/, '').replace(/\s+/g, ' ').trim();
 const LEBANON = /لبنان|بيروت|التحكم المروري|الضاحية|البقاع|الجنوب|الشمال|الدفاع المدني/;
 
 export function parseLebanon24(xml, worldwide) {
@@ -42,7 +44,6 @@ export const lebanon24 = {
     if (!ok.length) throw new Error(results.map((r) => r.reason.message).join('; '));
     const posts = [...new Map(ok.flatMap((r) => r.value).map((p) => [p.id, p])).values()];
     console.log(`Lebanon24: ${ok.length}/2 feeds, ${posts.length} items, newest ${new Date(Math.max(...posts.map((p) => +p.publishedAt))).toISOString()}`);
-    for (const p of posts.filter((x) => /طريق|طرق|السير/.test(x.title)).slice(0, 25)) console.log(`road-ish: ${p.publishedAt.toISOString().slice(5, 16)} ${p.title.slice(0, 110)}`);
     return posts;
   },
 };

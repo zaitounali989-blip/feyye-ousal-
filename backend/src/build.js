@@ -8,11 +8,11 @@ export const OPEN_TTL = 1 * HOUR;
 export function build(batches, previous, now = new Date()) {
   const points = new Map((previous?.points ?? []).map((x) => [x.id, x]));
   const alerts = new Map((previous?.alerts ?? []).map((x) => [x.url, x]));
-  const health = { ...(previous?.sources ?? {}) };
+  const health = {};
 
   for (const { source, posts, error } of batches) {
     health[source] = error
-      ? { ok: false, lastSuccessAt: health[source]?.lastSuccessAt ?? null }
+      ? { ok: false, lastSuccessAt: previous?.sources?.[source]?.lastSuccessAt ?? null }
       : { ok: true, lastSuccessAt: now.toISOString() };
     for (const post of [...(posts ?? [])].sort((a, b) => a.publishedAt - b.publishedAt)) {
       const at = new Date(Math.min(post.publishedAt, now));

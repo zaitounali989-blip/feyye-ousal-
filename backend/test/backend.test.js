@@ -132,3 +132,22 @@ test('lebanon24: world news dropped, traffic centre kept, tracking removed', () 
   assert.equal(run(posts[0].title).ring, 'closed');
   assert.equal(parseLebanon24(xml, false).length, 3);
 });
+
+// Akhbar 7a2i2iye men Lebanon24, 23 Dec 2026.
+for (const [text, want] of [
+  ['إعادة فتح طريقي قصقص والناعمة بعد إقفالهما', { general: false, qasqas: 'open', naameh: 'open' }],
+  ['فتح طريق عائشة بكار وكورنيش المزرعة واستمرار قطع طريق قصقص', { general: false, 'aisha-bakkar': 'open', 'corniche-mazraa': 'open', qasqas: 'closed' }],
+  ['محتجون يقطعون طريق قصقص للمطالبة بالإفراج عن الموقوفين', { general: false, qasqas: 'closed' }],
+  ['طريق شتورة مقطوعة بالسواتر الترابية والمستوعبات بالاتجاهين', { general: false, chtaura: 'closed' }],
+  ['إعادة فتح الطريق في شتورة', { general: false, chtaura: 'open' }],
+  ['اقفال الطريق عند جسر الواطي بالقرب من سوق الأحد', { general: false, 'jisr-wati': 'closed' }],
+  ['بالفيديو: محتجون في غاليري سمعان يفتحون الطريق لاحدى سيارات الاسعاف التابعة للجيش', { general: false }],
+  ['الجيش يعيد فتح طريق المتن السريع', { general: false, 'metn-express': 'open' }],
+  ['الجيش يحاول فتح طريق ميرنا الشالوحي', { general: false }],
+  ['إقفال طريق المطار بالحواجز الإسمنتية وطريق القنطاري - بيروت بالاطارات المشتعلة', { general: false, 'airport-road': 'closed', kantari: 'closed' }],
+  ['التحكم المروري: قطع السير على اوتوستراد المتن السريع من قبل بعض المحتجين', { general: false, 'metn-express': 'closed' }],
+  ['التحكم المروري: قطع السير على بولفار سن الفيل بالاطارات المشتعلة قرب ميرنا الشالوحي', { general: false, 'sin-el-fil': 'closed', 'mirna-chalouhi': 'closed' }],
+  ['التحكم المروري: حركة المرور كثيفة على طريق المطار القديمة باتجاه بيروت', { general: false }],
+  ['الرئيس سلام عبر منصة X: إغلاق طرق بيروت وحرق زيتونها ونخيلها لن يعيد شبرا محتلا', { general: false }],
+  ['البطريرك الراعي: أشكّ بلبنانيّة من يقفل الطرقات ويحرق الأشجار', { general: false }],
+]) test(`lebanon24: ${text}`, () => assert.deepEqual(run(text), want));
