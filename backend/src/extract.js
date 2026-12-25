@@ -5,8 +5,8 @@ export const normalize = (s) => s
   .replace(/[أإآ]/g, 'ا').toLowerCase()
   .replace(/['’`]/g, '').replace(/[-–—_/]/g, ' ').replace(/\s+/g, ' ').trim();
 
-const ROAD = /\b(roads?|highways?|streets?|bridges?|intersections?|traffic|tunnels?|routes?)\b|طريق|طرق|اوتوستراد|جسر|السير|نفق|شارع/;
-const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|(قطع|اقفال|اغلاق|اغلق|اقفل|قطعوا|يقطعون|تقطع|تسكير) .*(طريق|طرق|السير|اوتوستراد|جسر|نفق|مدخل|شارع)|(طريق|طرق|السير|اوتوستراد|جسر|نفق|مدخل|شارع).* (مقطوع|مقفل|مغلق|مسكر|قطعت|اقفلت|اغلقت)/;
+const ROAD = /\b(roads?|highways?|streets?|bridges?|intersections?|traffic|tunnels?|routes?)\b|طريق|طرق|اوتو?ستراد|جسر|السير|نفق|شارع/;
+const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|(قطع|اقفال|اغلاق|اغلق|اقفل|قطعوا|يقطعون|تقطع|تسكير) .*(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع)|(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع).* (مقطوع|مقفل|مغلق|مسكر|قطعت|اقفلت|اغلقت)/;
 const OPEN = /\b(reopen(s|ed)?|re opened|cleared|(remain(s|ed)?|is|are|now) (fully )?open|unblocked|passable)\b|(اعاد[هة]|اعيد|تم|اعاد الجيش) فتح|فتح الطريق|سالك/;
 // 7ake 3an niye, amr, su2al aw l mosta2bal: mesh khabar enno sar.
 const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|؟|دعوات|(?<!\p{L})(دعا|دعت|يدعو|ندعو|غدا|نفى|نفت|ينفي|تنفي|سيتم|سوف|تهديد|هدد|يهدد|تعليق|رفض|يرفض|مرفوض|ندين|يدين|دان|استنكر|يستنكر|نستنكر|ينتقد|انتقد|منع|لمنع|كاذب|مضلل|مفبرك|شائعه|شائعة|اشاعه|اشاعة|قديمه|قديمة|ارشيف)(?!\p{L})|لا صح|غير صحيح|ليس صحيح/u;
@@ -23,7 +23,8 @@ const matchers = places
   .sort((a, b) => b.len - a.len);
 
 export function findPlaces(text) {
-  let rest = normalize(text);
+  // "fi ettijeh Zahle": Zahle hiye l wejha, mesh mawke3 l 2ate3.
+  let rest = normalize(text).replace(/(?:في |ب)?اتجاه \p{L}+|(?<!\p{L})(?:نحو|toward|towards) \p{L}+/gu, ' # ');
   const found = new Map();
   for (const { place, re } of matchers) {
     rest = rest.replace(re, () => { found.set(place.id, place); return ' # '; });
@@ -32,7 +33,7 @@ export function findPlaces(text) {
 }
 
 const clauses = (text) => text.split(/\n+/).map(normalize).join(' . ')
-  .split(/[.!;…]+\s*|,? (?:while|but|however|whereas|although)\b,?|(?<=[?؟])| (?:فيما|بينما|لكن) /)
+  .split(/[.!;…]+\s*|,? (?:while|but|however|whereas|although)\b,?|(?<=[?؟])| (?:فيما|بينما|لكن) | و(?=(?:اعاد[هة]|اعيد|فتح|قطع|اقفال|اغلاق) )/)
   .map((s) => s?.trim()).filter(Boolean);
 
 /** Post -> { hits: [{place, status}], general }. general: fi 2ate3 toro2 bas bala mawke3 wade7. */

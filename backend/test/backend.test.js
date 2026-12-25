@@ -82,6 +82,9 @@ for (const [text, want] of [
   ['طريق ضهر البيدر مقطوعة بسبب الثلوج', { general: false, 'dahr-baidar': 'closed' }],
   ['الجيش يعيد فتح الطريق عند الطيونة', { general: false, tayouneh: 'open' }],
   ['إعادة فتح طريق المطار القديمة بعد قطعها', { general: false, 'old-airport-road': 'open' }],
+  ['إقفال اوتستراد رياق في اتجاه زحلة وإعادة فتح طريق التويتي - حزرتا', { general: false, riyaq: 'closed', twaite: 'open' }],
+  ['إعادة قطع طريق تعلبايا – جلالا', { general: false, taalabaya: 'closed', jalala: 'closed' }],
+  ['قطع اوتستراد رياق في اتجاه بعلبك وإعادة قطع طريق التويتي - حزرتا', { general: false, riyaq: 'closed', twaite: 'closed' }],
   // Akhbar ma ela 3ale2a
   ['قطع التيار الكهربائي عن مناطق في صيدا', { general: false }],
   ['وزير الاقتصاد: قطاع السياحة يتحسن', { general: false }],

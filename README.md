@@ -1,8 +1,8 @@
 # فيي أوصل؟ / Feyye Ousal?
 
-Toro2 ma2tou3a b Lebnen 3al map. Flutter + Telegram bot (Bint Jbeil) + reports men l nes.
+Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS l Wikele l Wataniye + reports men l nes. Telegram bot jehez, ekhtiyare.
 
-    Telegram -> backend (GitHub Actions) -> closures.json (branch "data") -> app
+    NNA RSS -> backend (GitHub Actions) -> closures.json (branch "data") -> app
     Users    -> Supabase ------------------------------------------------> app
 
 ## Tashghil
