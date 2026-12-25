@@ -123,7 +123,7 @@ class _MapPageState extends State<MapPage> {
       'pending': (_orange, Icons.person),
     };
     for (final e in icons.entries) {
-      await map.addImage(e.key, await _pin(e.value.$1, e.value.$2, ratio), false, ratio);
+      await map.addImage(e.key, await _pin(e.value.$1, e.value.$2, ratio));
     }
     await map.setSymbolIconAllowOverlap(true);
     _styleReady = true;
