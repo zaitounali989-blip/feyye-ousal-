@@ -24,4 +24,12 @@ void main() {
     expect(data.isStale(now.add(const Duration(minutes: 30))), isFalse);
     expect(data.isStale(now.add(const Duration(hours: 2))), isTrue);
   });
+
+  test('a test report turns red after three confirmations', () {
+    var r = UserReport.test(id: -1, lat: 33.8, lng: 35.5, reason: 'protest');
+    expect(r.isConfirmed, isFalse);
+    r = r.confirmedOnceMore().confirmedOnceMore();
+    expect(r.isConfirmed, isTrue);
+    expect(r.isTest, isTrue);
+  });
 }

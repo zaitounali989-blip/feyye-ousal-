@@ -17,6 +17,10 @@ Toro2 ma2tou3a b Lebnen 3al map. Flutter + LBCI RSS + reports men l nes.
 2. GitHub > Settings > Secrets and variables > Actions > **Variables**: `SUPABASE_URL` w `SUPABASE_KEY` (l publishable/anon key, **mesh** l service_role).
 3. Sha88el Build APK marra tenye.
 
+## Tajribe bala server
+Ekbos ayounet l mokhtabar 3a ras l app. L reports byeb2o 3a telephonak bas.
+Actions > **Screenshot test** bi jarreb l APK 3a emulator w bi khazzen sowar.
+
 ## Zyedet TMC
 Ektob `backend/src/sources/tmc.js` bi nafs shakl `lbci.js`, w zido b `sources/index.js`. L app ma bta7tej update.
 

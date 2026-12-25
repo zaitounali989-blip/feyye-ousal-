@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'models.dart';
+
+// OpenFreeMap: free, bala API key.
+const _style = 'https://tiles.openfreemap.org/styles/liberty';
 
 const _red = Color(0xFFC62828);
 const _orange = Color(0xFFE65100);
@@ -25,6 +29,12 @@ class _MapPageState extends State<MapPage> {
   bool _failed = false;
   bool _loading = false;
   bool _picking = false;
+  bool _testMode = false;
+  int _testId = 0;
+  final List<UserReport> _tests = [];
+  MapLibreMapController? _map;
+  bool _styleReady = false;
+  Future<void> _drawing = Future.value();
   Timer? _timer;
 
   @override
@@ -65,6 +75,7 @@ class _MapPageState extends State<MapPage> {
       _reports = reports ??
           _reports.where((r) => now.difference(r.lastAt) < const Duration(hours: 3)).toList();
     });
+    _draw();
   }
 
   void _say(String text) =>
@@ -77,11 +88,113 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _startReport() {
-    if (!Api.reportsEnabled) {
-      _say('التبليغ غير مفعّل بعد');
+    if (!_testMode && !Api.reportsEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('التبليغ للجميع غير مفعّل بعد'),
+        action: SnackBarAction(label: 'وضع التجربة', onPressed: _toggleTest),
+      ));
       return;
     }
     setState(() => _picking = true);
+  }
+
+  void _toggleTest() {
+    setState(() {
+      _testMode = !_testMode;
+      _picking = false;
+      if (!_testMode) _tests.clear();
+    });
+    _draw();
+  }
+
+  Future<void> _onStyleLoaded() async {
+    final map = _map;
+    if (map == null) return;
+    // Map absat: bala ma7allet w bala binayet 3D.
+    for (final id in (await map.getLayerIds()).cast<String>()) {
+      if (id.contains('poi') || id.contains('3d')) await map.setLayerVisibility(id, false);
+    }
+    if (!mounted) return;
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    const icons = {
+      'closed': (_red, Icons.block),
+      'open': (_green, Icons.check),
+      'confirmed': (_red, Icons.person),
+      'pending': (_orange, Icons.person),
+    };
+    for (final e in icons.entries) {
+      await map.addImage(e.key, await _pin(e.value.$1, e.value.$2, ratio), false, ratio);
+    }
+    await map.setSymbolIconAllowOverlap(true);
+    _styleReady = true;
+    _draw();
+  }
+
+  static Future<Uint8List> _pin(Color color, IconData icon, double ratio) async {
+    const size = 40.0;
+    const center = Offset(size / 2, size / 2);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(ratio);
+    canvas.drawCircle(center.translate(0, 1), 19, Paint()..color = Colors.black26);
+    canvas.drawCircle(center, 18, Paint()..color = Colors.white);
+    canvas.drawCircle(center, 15.5, Paint()..color = color);
+    final glyph = TextPainter(
+      textDirection: TextDirection.ltr,
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(fontFamily: icon.fontFamily, fontSize: 21, color: Colors.white),
+      ),
+    )..layout();
+    glyph.paint(canvas, center - Offset(glyph.width / 2, glyph.height / 2));
+    final px = (size * ratio).ceil();
+    final image = await recorder.endRecording().toImage(px, px);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  }
+
+  /// Rasmet l markers wa7de wara l tenye, la ma yetkarraro.
+  void _draw() {
+    _drawing = _drawing.then((_) => _drawNow()).catchError((Object e) => debugPrint('draw: $e'));
+  }
+
+  Future<void> _drawNow() async {
+    final map = _map;
+    if (map == null || !_styleReady || !mounted) return;
+    final now = DateTime.now();
+    final options = <SymbolOptions>[];
+    final data = <Map<String, dynamic>>[];
+    void add(double lat, double lng, String icon, String kind, int index) {
+      options.add(SymbolOptions(geometry: LatLng(lat, lng), iconImage: icon));
+      data.add({'kind': kind, 'index': index});
+    }
+
+    _shownPoints = [
+      for (final p in _news?.points ?? const <NewsPoint>[])
+        if (p.expiresAt.isAfter(now)) p,
+    ];
+    _shownReports = [..._reports, ..._tests];
+    for (final (i, p) in _shownPoints.indexed) {
+      add(p.lat, p.lng, p.isClosed ? 'closed' : 'open', 'news', i);
+    }
+    for (final (i, r) in _shownReports.indexed) {
+      add(r.lat, r.lng, r.isConfirmed ? 'confirmed' : 'pending', 'report', i);
+    }
+    await map.clearSymbols();
+    if (options.isNotEmpty) await map.addSymbols(options, data);
+  }
+
+  List<NewsPoint> _shownPoints = const [];
+  List<UserReport> _shownReports = const [];
+
+  void _onSymbolTap(Symbol symbol) {
+    if (_picking) return;
+    final index = (symbol.data?['index'] as num?)?.toInt();
+    if (index == null) return;
+    if (symbol.data?['kind'] == 'news') {
+      if (index < _shownPoints.length) _showPoint(_shownPoints[index]);
+    } else if (index < _shownReports.length) {
+      _showReport(_shownReports[index]);
+    }
   }
 
   Future<void> _onMapTap(LatLng at) async {
@@ -100,6 +213,13 @@ class _MapPageState extends State<MapPage> {
       ),
     );
     if (reason == null) return;
+    if (_testMode) {
+      setState(() => _tests.add(UserReport.test(
+          id: --_testId, lat: at.latitude, lng: at.longitude, reason: reason)));
+      _draw();
+      _say('تجربة على هاتفك فقط. اضغط على العلامة لتأكيدها أو فتحها');
+      return;
+    }
     await _send(() => Api.submit(at.latitude, at.longitude, reason), 'شكراً، وصل التبليغ');
   }
 
@@ -154,6 +274,15 @@ class _MapPageState extends State<MapPage> {
     final theme = Theme.of(context).textTheme;
     void vote(bool closed) {
       Navigator.pop(context);
+      if (r.isTest) {
+        setState(() {
+          final i = _tests.indexWhere((t) => t.id == r.id);
+          if (i < 0) return;
+          closed ? _tests[i] = r.confirmedOnceMore() : _tests.removeAt(i);
+        });
+        _draw();
+        return;
+      }
       _send(() => Api.vote(r.id, closed: closed), 'شكراً على التأكيد');
     }
 
@@ -164,6 +293,7 @@ class _MapPageState extends State<MapPage> {
         style: theme.titleMedium?.copyWith(color: r.isConfirmed ? _red : _orange),
       ),
       Text('آخر تأكيد ${timeAgo(r.lastAt)}'),
+      if (r.isTest) const Text('تجربة: كل ضغطة تأكيد تُحسب كشخص جديد'),
       Row(spacing: 12, children: [
         Expanded(
             child: FilledButton(
@@ -174,34 +304,6 @@ class _MapPageState extends State<MapPage> {
     ]);
   }
 
-  Marker _marker(double lat, double lng, Color color, IconData icon, String label, VoidCallback onTap) =>
-      Marker(
-        point: LatLng(lat, lng),
-        width: 48,
-        height: 48,
-        child: Semantics(
-          button: true,
-          label: label,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: Center(
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2.5),
-                  boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black38)],
-                ),
-                child: Icon(icon, color: Colors.white, size: 20),
-              ),
-            ),
-          ),
-        ),
-      );
-
   Widget _status() {
     final now = DateTime.now();
     final news = _news;
@@ -209,6 +311,9 @@ class _MapPageState extends State<MapPage> {
     var warn = false;
     if (_picking) {
       text = 'اضغط على مكان الطريق المقطوعة';
+    } else if (_testMode) {
+      text = 'وضع التجربة: التبليغات على هاتفك فقط، ولا يراها أحد';
+      warn = true;
     } else if (news == null) {
       text = _failed ? 'تعذّر تحميل الأخبار. تأكد من الإنترنت' : 'جارٍ تحميل الأخبار...';
       warn = _failed;
@@ -246,13 +351,19 @@ class _MapPageState extends State<MapPage> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final points = (_news?.points ?? const <NewsPoint>[]).where((p) => p.expiresAt.isAfter(now));
     final alerts =
         (_news?.alerts ?? const <NewsAlert>[]).where((a) => a.expiresAt.isAfter(now)).toList();
     return Scaffold(
       appBar: AppBar(
         title: const Text('فيي أوصل؟'),
         actions: [
+          IconButton(
+            tooltip: 'وضع التجربة',
+            isSelected: _testMode,
+            onPressed: _toggleTest,
+            icon: const Icon(Icons.science_outlined),
+            selectedIcon: const Icon(Icons.science, color: _orange),
+          ),
           IconButton(
             tooltip: 'تحديث',
             onPressed: _loading ? null : _refresh,
@@ -261,32 +372,20 @@ class _MapPageState extends State<MapPage> {
         ],
       ),
       body: Stack(children: [
-        FlutterMap(
-          options: MapOptions(
-            initialCenter: const LatLng(33.872, 35.515),
-            initialZoom: 12,
-            minZoom: 7,
-            maxZoom: 18,
-            onTap: (_, at) => _onMapTap(at),
-          ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.feyyeousal.feyye_ousal',
-            ),
-            MarkerLayer(markers: [
-              for (final p in points)
-                _marker(p.lat, p.lng, p.isClosed ? _red : _green,
-                    p.isClosed ? Icons.block : Icons.check, p.name, () => _showPoint(p)),
-              for (final r in _reports)
-                _marker(r.lat, r.lng, r.isConfirmed ? _red : _orange, Icons.person,
-                    'تبليغ من مستخدم', () => _showReport(r)),
-            ]),
-            SimpleAttributionWidget(
-              source: const Text('OpenStreetMap contributors'),
-              onTap: () => _open('https://www.openstreetmap.org/copyright'),
-            ),
-          ],
+        MapLibreMap(
+          styleString: _style,
+          initialCameraPosition:
+              const CameraPosition(target: LatLng(33.872, 35.515), zoom: 11.5),
+          minMaxZoomPreference: const MinMaxZoomPreference(6, 18),
+          rotateGesturesEnabled: false,
+          tiltGesturesEnabled: false,
+          compassEnabled: false,
+          onMapCreated: (map) {
+            _map = map;
+            map.onSymbolTapped.add(_onSymbolTap);
+          },
+          onStyleLoadedCallback: _onStyleLoaded,
+          onMapClick: (_, at) => _onMapTap(at),
         ),
         Align(
           alignment: Alignment.topCenter,

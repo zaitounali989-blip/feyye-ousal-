@@ -61,18 +61,29 @@ class NewsData {
 }
 
 class UserReport {
+  /// Report lal tajribe: byeb2a 3a hal telephone bas.
+  UserReport.test({required this.id, required this.lat, required this.lng, required this.reason,
+      this.confirmations = 1})
+      : lastAt = DateTime.now(),
+        isTest = true;
+
   UserReport.fromJson(Map<String, dynamic> j)
       : id = (j['id'] as num).toInt(),
         lat = (j['lat'] as num).toDouble(),
         lng = (j['lng'] as num).toDouble(),
         reason = j['reason'] as String,
         confirmations = (j['confirmations'] as num).toInt(),
-        lastAt = DateTime.parse(j['last_at'] as String);
+        lastAt = DateTime.parse(j['last_at'] as String),
+        isTest = false;
 
   final int id, confirmations;
   final double lat, lng;
   final String reason;
   final DateTime lastAt;
+  final bool isTest;
+
+  UserReport confirmedOnceMore() => UserReport.test(
+      id: id, lat: lat, lng: lng, reason: reason, confirmations: confirmations + 1);
 
   bool get isConfirmed => confirmations >= 3;
 }
