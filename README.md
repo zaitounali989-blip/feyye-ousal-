@@ -1,8 +1,8 @@
 # فيي أوصل؟ / Feyye Ousal?
 
-Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS Janoubia + reports men l nes. Telegram bot jehez, ekhtiyare.
+Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS Lebanon24 w Janoubia + reports men l nes. Telegram bot jehez, ekhtiyare.
 
-    Janoubia RSS -> backend (GitHub Actions) -> closures.json (branch "data") -> app
+    RSS -> backend (GitHub Actions) -> closures.json (branch "data") -> app
     Users    -> Supabase ------------------------------------------------> app
 
 ## Tashghil

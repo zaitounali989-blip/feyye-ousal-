@@ -4,6 +4,7 @@ import { extract } from '../src/extract.js';
 import { build } from '../src/build.js';
 import { parseUpdates } from '../src/sources/telegram.js';
 import { htmlToLines, parseJanoubia } from '../src/sources/janoubia.js';
+import { parseLebanon24 } from '../src/sources/lebanon24.js';
 import { parseFeed } from '../src/sources/lbci.js';
 
 const run = (title, text = '') => {
@@ -120,4 +121,14 @@ test('janoubia: feed layout, digests dropped, body only for road titles', () => 
   assert.equal(posts.length, 2);
   assert.equal(posts[0].text, 'قطع طريق خلدة');
   assert.equal(posts[1].text, '');
+});
+
+test('lebanon24: world news dropped, traffic centre kept, tracking removed', () => {
+  const item = (t, id) => `<item><title>${t}</title><description></description><link>https://www.lebanon24.com/news/lebanon-news/${id}/lebanon24?utm_source=x&amp;y=1</link><pubDate>Fri, 25 Dec 2026 16:49:28 GMT</pubDate></item>`;
+  const xml = `<rss version="2.0"><channel>${item('أوكرانيا: إغلاق جسر رئيسي', 1000001)}${item('التحكم المروري: قطع السير على جسر الرينغ', 1000002)}${item('قطع طريق خلدة', 1000003)}</channel></rss>`;
+  const posts = parseLebanon24(xml, true);
+  assert.deepEqual(posts.map((p) => p.id), ['1000002', '1000003']);
+  assert.equal(posts[0].url, 'https://www.lebanon24.com/news/lebanon-news/1000002/lebanon24');
+  assert.equal(run(posts[0].title).ring, 'closed');
+  assert.equal(parseLebanon24(xml, false).length, 3);
 });
