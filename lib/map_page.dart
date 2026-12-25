@@ -58,7 +58,8 @@ class _MapPageState extends State<MapPage> {
     var failed = false;
     try {
       news = await Api.news();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('news: $e');
       failed = true;
     }
     try {
