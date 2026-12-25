@@ -9,7 +9,7 @@ const ROADS = {
   'old-airport-road': /الإمام الخميني/, cocodi: /الإمام الخميني/, 'ziad-rahbani': /^M51$/, 'airport-road': /^M51$/,
   hamra: /شارع الحمرا/, 'ain-mreisseh': /^A1 RING$/, 'salim-salam': /سليم سل/, 'riad-solh': /رياض الصلح/, cola: /^M51$/,
   'corniche-mazraa': /صائب سلام/, qasqas: /حميد فرنجية/, dora: /^M51$/, 'nahr-el-mot': /^M51$/, 'jal-el-dib': /^M51$/,
-  antelias: /^M51$/, 'nahr-el-kalb': /^M51$/, zouk: /^M51$/, khalde: /^M51$/, naameh: /^M51$/, damour: /^M51$/, jiyeh: /^M51$/,
+  antelias: /^M51$/, 'nahr-el-kalb': /^M51$/, zouk: /^M51$/, khalde: /^A3$/, naameh: /^M51$/, damour: /^M51$/, jiyeh: /^M51$/,
   ouzai: /^A510$/, 'dahr-baidar': /^A30$/, chtaura: /^A30$/, taalabaya: /^A4$/, jalala: /^A4$/, masnaa: /^A30$/,
 };
 const REACH = 1300;

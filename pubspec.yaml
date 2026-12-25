@@ -1,7 +1,7 @@
 name: feyye_ousal
 description: "فيي أوصل؟ - الطرقات المقطوعة في لبنان على الخريطة"
 publish_to: none
-version: 0.2.0+1
+version: 0.3.0+1
 
 environment:
   sdk: ">=3.7.0 <4.0.0"
@@ -22,3 +22,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Plex
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic_400Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic_700Bold.ttf
+          weight: 700

@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:feyye_ousal/map_style.dart';
 import 'package:feyye_ousal/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,5 +34,27 @@ void main() {
     r = r.confirmedOnceMore().confirmedOnceMore();
     expect(r.isConfirmed, isTrue);
     expect(r.isTest, isTrue);
+  });
+
+  test('road lines and counts', () {
+    final p = NewsPoint.fromJson({...point(now), 'road': [[[33.1, 35], [33.2, 35.1]]]});
+    expect(p.road.first.last, [33.2, 35.1]);
+    expect(closedCount(2), 'طريقان مقطوعتان');
+    expect(closedCount(3), '3 طرقات مقطوعة');
+  });
+
+  test('quiet style: Arabic names, no shops, roads recoloured', () {
+    final out = jsonDecode(quietStyle(jsonEncode({
+      'layers': [
+        {'id': 'background', 'type': 'background', 'paint': {'background-color': '#000'}},
+        {'id': 'poi_r1', 'type': 'symbol'},
+        {'id': 'road_motorway', 'type': 'line', 'source-layer': 'transportation', 'paint': <String, dynamic>{}},
+        {'id': 'label_city', 'type': 'symbol', 'source-layer': 'place', 'layout': {'text-field': 'x'}},
+      ],
+    }))) as Map<String, dynamic>;
+    final layers = out['layers'] as List;
+    expect(layers.length, 3);
+    expect(layers[1]['paint']['line-color'], '#F9E2A0');
+    expect(layers[2]['layout']['text-field'][0], 'coalesce');
   });
 }

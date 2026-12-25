@@ -2,7 +2,7 @@ name: Build APK
 on:
   push:
     branches: [main]
-    paths: ["lib/**", "test/**", "pubspec.yaml", ".github/workflows/build-apk.yml"]
+    paths: ["lib/**", "assets/**", "test/**", "pubspec.yaml", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
@@ -27,6 +27,7 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="فيي أوصل؟"/' $M
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' $M
           grep -q 'permission.INTERNET' $M
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp assets/icon/$d.png android/app/src/main/res/mipmap-$d/ic_launcher.png; done
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test

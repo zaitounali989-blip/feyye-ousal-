@@ -1,3 +1,12 @@
+typedef RoadLines = List<List<List<double>>>;
+
+RoadLines _road(Object? j) => [
+      for (final line in (j as List? ?? const []))
+        [
+          for (final p in line as List) [for (final v in p as List) (v as num).toDouble()],
+        ],
+    ];
+
 /// Mawke3 jeye men l akhbar (LBCI halla2, TMC ba3den).
 class NewsPoint {
   NewsPoint.fromJson(Map<String, dynamic> j)
@@ -6,6 +15,7 @@ class NewsPoint {
         lng = (j['lng'] as num).toDouble(),
         isArea = j['area'] as bool? ?? false,
         isClosed = j['status'] == 'closed',
+        road = _road(j['road']),
         source = j['source'] as String,
         title = j['title'] as String,
         url = j['url'] as String,
@@ -15,6 +25,7 @@ class NewsPoint {
   final String name, source, title, url;
   final double lat, lng;
   final bool isArea, isClosed;
+  final RoadLines road;
   final DateTime publishedAt, expiresAt;
 }
 
@@ -63,7 +74,7 @@ class NewsData {
 class UserReport {
   /// Report lal tajribe: byeb2a 3a hal telephone bas.
   UserReport.test({required this.id, required this.lat, required this.lng, required this.reason,
-      this.confirmations = 1})
+      this.confirmations = 1, this.road = const []})
       : lastAt = DateTime.now(),
         isTest = true;
 
@@ -74,6 +85,7 @@ class UserReport {
         reason = j['reason'] as String,
         confirmations = (j['confirmations'] as num).toInt(),
         lastAt = DateTime.parse(j['last_at'] as String),
+        road = const [],
         isTest = false;
 
   final int id, confirmations;
@@ -81,9 +93,10 @@ class UserReport {
   final String reason;
   final DateTime lastAt;
   final bool isTest;
+  final RoadLines road;
 
   UserReport confirmedOnceMore() => UserReport.test(
-      id: id, lat: lat, lng: lng, reason: reason, confirmations: confirmations + 1);
+      id: id, lat: lat, lng: lng, reason: reason, confirmations: confirmations + 1, road: road);
 
   bool get isConfirmed => confirmations >= 3;
 }
@@ -103,3 +116,11 @@ String timeAgo(DateTime t, [DateTime? now]) {
   if (m < 1440) return 'منذ ${m ~/ 60} س ${m % 60} د';
   return 'منذ أكثر من يوم';
 }
+
+/// 3enwen l lawha: "3 طرقات مقطوعة".
+String closedCount(int n) => switch (n) {
+      1 => 'طريق واحدة مقطوعة',
+      2 => 'طريقان مقطوعتان',
+      >= 3 && <= 10 => '$n طرقات مقطوعة',
+      _ => '$n طريقاً مقطوعة',
+    };

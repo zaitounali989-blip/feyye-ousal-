@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'map_page.dart';
+import 'theme.dart';
 
 void main() => runApp(const FeyyeOusalApp());
 
@@ -15,7 +16,7 @@ class FeyyeOusalApp extends StatelessWidget {
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(colorSchemeSeed: const Color(0xFF14532D), useMaterial3: true),
+        theme: buildTheme(),
         home: const MapPage(),
       );
 }
