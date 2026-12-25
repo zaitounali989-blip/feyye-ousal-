@@ -1,0 +1,7 @@
+{
+  "name": "feyye-ousal-backend",
+  "private": true,
+  "type": "module",
+  "scripts": { "fetch": "node src/run.js", "test": "node --test test/*.test.js", "check-places": "node src/check-places.js" },
+  "dependencies": { "fast-xml-parser": "^5.0.0" }
+}

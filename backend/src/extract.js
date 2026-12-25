@@ -1,0 +1,64 @@
+import { places } from './places.js';
+
+export const normalize = (s) => s
+  .normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0655]/g, '')
+  .replace(/[أإآ]/g, 'ا').toLowerCase()
+  .replace(/['’`]/g, '').replace(/[-–—_/]/g, ' ').replace(/\s+/g, ' ').trim();
+
+const ROAD = /\b(roads?|highways?|streets?|bridges?|intersections?|traffic|tunnels?|routes?)\b|طريق|طرق|طرقات|اوتوستراد|جسر|السير/;
+const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|قطع|مقطوع|اقفال|مقفل|مغلق/;
+const OPEN = /\b(reopen(s|ed)?|re opened|cleared|(remain(s|ed)?|is|are|now) (fully )?open|unblocked|passable)\b|اعاده فتح|اعادة فتح|اعيد فتح|سالك/;
+// 7ake 3an niye, amr, su2al aw l mosta2bal: mesh khabar enno sar.
+const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|دعوات|دعا |دعت |غدا|لا صحه|لا صحة|نفي|نفت|قد /;
+
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}\\p{N}])';
+const matchers = places
+  .flatMap((place) => place.aliases.map((a) => {
+    const alias = normalize(a);
+    // Asma2 l modon: bas iza "in Tripoli", mesh "Tripoli residents...".
+    const lead = place.area && /[a-z]/.test(alias) ? '(?:in|at|near|around|through) (?:the )?' : '';
+    return { place, len: alias.length, re: new RegExp(`${L}${lead}${esc(alias)}${R}`, 'gu') };
+  }))
+  .sort((a, b) => b.len - a.len);
+
+export function findPlaces(text) {
+  let rest = normalize(text);
+  const found = new Map();
+  for (const { place, re } of matchers) {
+    rest = rest.replace(re, () => { found.set(place.id, place); return ' # '; });
+  }
+  return [...found.values()];
+}
+
+const clauses = (text) => normalize(text)
+  .split(/[.!;…]+\s*|,? (?:while|but|however|whereas|although)\b,?|(?<=\?)/)
+  .map((s) => s?.trim()).filter(Boolean);
+
+/** Post -> { hits: [{place, status}], general }. general: fi 2ate3 toro2 bas bala mawke3 wade7. */
+export function extract(post) {
+  const hits = new Map();
+  let general = false;
+  let inherited = null;
+  for (const c of [post.title, post.text].flatMap(clauses)) {
+    const open = OPEN.test(c);
+    const closed = CLOSED.test(c);
+    let status = null;
+    if (!NOT_FACT.test(c)) {
+      // "reopened ... blocked earlier" = fat7et. Ghayr hek, l tnen sawa mesh wade7.
+      if (open && closed) status = /\b(reopened|cleared)\b|اعيد فتح/.test(c) ? 'open' : null;
+      else if (open) status = 'open';
+      else if (closed) status = 'closed';
+    }
+    const found = findPlaces(c);
+    if (status && (ROAD.test(c) || /\bblock|قطع/.test(c))) {
+      if (status === 'closed' && ROAD.test(c)) general = true;
+      for (const place of found) hits.set(place.id, { place, status });
+      inherited = status;
+    } else if (inherited && !open && !closed && found.length && /\b(include|including|namely|these are)\b/.test(c) && !NOT_FACT.test(c)) {
+      for (const place of found) hits.set(place.id, { place, status: inherited });
+    }
+  }
+  const list = [...hits.values()];
+  return { hits: list, general: general && !list.length };
+}

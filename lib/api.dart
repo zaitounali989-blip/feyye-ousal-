@@ -1,0 +1,64 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'models.dart';
+
+// Hawde byejo men GitHub Actions (--dart-define), mesh maktoubin bel code.
+const _dataUrl = String.fromEnvironment('DATA_URL');
+const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const _supabaseKey = String.fromEnvironment('SUPABASE_KEY');
+
+class Api {
+  static bool get reportsEnabled => _supabaseUrl.isNotEmpty && _supabaseKey.isNotEmpty;
+
+  static Future<NewsData> news() async {
+    if (_dataUrl.isEmpty) throw StateError('DATA_URL is missing');
+    final res = await http.get(Uri.parse(_dataUrl)).timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}');
+    return NewsData.fromJson(jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+  }
+
+  static Future<List<UserReport>> reports() async {
+    if (!reportsEnabled) return const [];
+    final body = await _rpc('active_reports', const {});
+    return (jsonDecode(body) as List)
+        .cast<Map<String, dynamic>>()
+        .map(UserReport.fromJson)
+        .toList();
+  }
+
+  static Future<void> submit(double lat, double lng, String reason) async => _rpc(
+      'submit_report', {'p_lat': lat, 'p_lng': lng, 'p_reason': reason, 'p_device': await _deviceId()});
+
+  static Future<void> vote(int id, {required bool closed}) async =>
+      _rpc('vote_report', {'p_report': id, 'p_device': await _deviceId(), 'p_closed': closed});
+
+  static Future<String> _rpc(String fn, Map<String, dynamic> args) async {
+    final res = await http
+        .post(Uri.parse('$_supabaseUrl/rest/v1/rpc/$fn'),
+            headers: {'apikey': _supabaseKey, 'Content-Type': 'application/json'},
+            body: jsonEncode(args))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode >= 300) throw http.ClientException('HTTP ${res.statusCode}');
+    return utf8.decode(res.bodyBytes);
+  }
+
+  /// Ra2m 3ashwe2e lal jihez, la man3 l tekrar bas. Ma fi esem aw ra2m telephone.
+  static Future<String> _deviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('device_id');
+    if (saved != null) return saved;
+    final r = Random.secure();
+    final b = List.generate(16, (_) => r.nextInt(256));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    final id = '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+        '${h.substring(16, 20)}-${h.substring(20)}';
+    await prefs.setString('device_id', id);
+    return id;
+  }
+}

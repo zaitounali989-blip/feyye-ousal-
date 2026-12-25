@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { extract } from '../src/extract.js';
+import { build } from '../src/build.js';
+import { parseFeed } from '../src/sources/lbci.js';
+
+const run = (title, text = '') => {
+  const r = extract({ title, text });
+  return { general: r.general, ...Object.fromEntries(r.hits.map((h) => [h.place.id, h.status])) };
+};
+
+test('several places in one list', () => {
+  const r = run('Supporters block several roads across Lebanon',
+    'The blocked roads include Kfarshima Bridge, Galerie Semaan, Tayouneh intersection, Ring Bridge, Sainte Thérèse road in Hadath, Hazmieh Bridge, Ziad Rahbani Highway, Old Airport Road near Cocodi, Burj al-Murr, Beshara Khoury intersection, Cocodi uphill road, Hamra Street, and Ain al-Mreisseh.');
+  assert.equal(Object.keys(r).length - 1, 13);
+  assert.equal(r.hadath, undefined);
+  assert.ok(Object.entries(r).every(([k, v]) => k === 'general' ? v === false : v === 'closed'));
+});
+test('truncated RSS text gives a general alert, not a guess', () =>
+  assert.deepEqual(run('Supporters block several roads across Lebanon', 'Supporters blocked several roads across Lebanon, disrupting traffic in...'), { general: true }));
+test('one closed, one open', () => {
+  const r = run('Airport roads', 'The old airport road was blocked, while the Ziad Rahbani Highway remained open.');
+  assert.equal(r['old-airport-road'], 'closed');
+  assert.equal(r['ziad-rahbani'], 'open');
+});
+test('reopened', () => assert.equal(run('Army reopens Khalde highway', 'The Khalde highway blocked earlier has been reopened.').khalde, 'open'));
+for (const t of [
+  'PM orders security forces to reopen roads, prevent further blockades',
+  'Hezbollah suspends road closures at Tayouneh',
+  'Activists call for closing Ring Bridge road tomorrow',
+  'Army denies reports that Khalde highway is closed',
+  'Protesters attempt to block road at Ring Bridge',
+  'Hezbollah clears one airport road, blocks another: What prompted the switch?',
+  'Khalde road not blocked',
+]) test(`ignored: ${t}`, () => {
+  const r = run(t);
+  assert.deepEqual(r, { general: false });
+});
+test('a city needs a road word', () => assert.deepEqual(run('Banks closed in Tripoli'), { general: false }));
+test('a closed shop is not a closed road', () => assert.deepEqual(run('Shops closed in Hamra'), { general: false }));
+test('a city as an adjective is not a location', () => assert.deepEqual(run('Tripoli residents block road at Khalde'), { general: false, khalde: 'closed' }));
+test('arabic', () => {
+  assert.equal(run('قطع السير على جسر الرينغ').ring, 'closed');
+  assert.equal(run('إعادة فتح طريق ضهر البيدر')['dahr-baidar'], 'open');
+});
+
+const now = new Date('2026-12-25T12:00:00Z');
+const post = (title, mins, id = '1') => ({ id, title, text: '', url: `u${id}`, publishedAt: new Date(+now - mins * 60e3) });
+const b = (posts, prev = null, at = now) => build([{ source: 'LBCI', posts }], prev, at);
+
+test('latest news wins, whatever the order', () => {
+  const posts = [post('Khalde road reopened', 10, '2'), post('Protesters block Khalde road', 60)];
+  assert.equal(b(posts).points[0].status, 'open');
+  assert.equal(b([...posts].reverse()).points[0].status, 'open');
+});
+test('expires after 3 hours, and old news does not come back', () => {
+  assert.equal(b([post('Protesters block Khalde road', 179)]).points.length, 1);
+  assert.equal(b([post('Protesters block Khalde road', 181)]).points.length, 0);
+});
+test('feed failure keeps points and says so', () => {
+  const first = b([post('Protesters block Khalde road', 5)]);
+  const next = build([{ source: 'LBCI', error: true }], first, new Date(+now + 600e3));
+  assert.equal(next.points.length, 1);
+  assert.equal(next.sources.LBCI.ok, false);
+  assert.equal(next.sources.LBCI.lastSuccessAt, now.toISOString());
+});
+test('parses the LBCI RSS layout and drops non-Lebanon news', () => {
+  const item = (path, title) => `<item><title>${title}</title><description>Text &amp; more...</description><link>https://www.lbcgroup.tv/news/${path}/title/en?src=rss&amp;utm_source=x</link><guid isPermaLink="false">g</guid><pubDate>Thu, 24 Dec 2026 08:06:44 GMT</pubDate><media:content url='https://x/y.jpg' medium="image"/></item>`;
+  const posts = parseFeed(`<?xml version="1.0"?><rss version="2.0"><channel>${item('lebanon-news/974168', 'A')}${item('world-news/5', 'B')}</channel></rss>`);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].id, '974168');
+  assert.equal(posts[0].text, 'Text & more...');
+  assert.equal(posts[0].url, 'https://www.lbcgroup.tv/news/lebanon-news/974168/title/en');
+  assert.equal(posts[0].publishedAt.toISOString(), '2026-12-24T08:06:44.000Z');
+});

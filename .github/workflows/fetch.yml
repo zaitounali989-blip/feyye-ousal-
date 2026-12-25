@@ -1,0 +1,26 @@
+name: Fetch news
+on:
+  schedule: [{ cron: "*/5 * * * *" }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: fetch, cancel-in-progress: false }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --prefix backend
+      - run: npm test --prefix backend
+      - name: Fetch and publish to the data branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/pub"
+          if git fetch --depth 1 origin data; then git show FETCH_HEAD:closures.json > "$RUNNER_TEMP/pub/closures.json"; fi
+          OUT="$RUNNER_TEMP/pub/closures.json" node backend/src/run.js
+          cd "$RUNNER_TEMP/pub"
+          git init -q -b data
+          git add closures.json
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "update"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
