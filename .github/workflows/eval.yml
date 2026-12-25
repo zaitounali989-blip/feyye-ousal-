@@ -1,0 +1,9 @@
+name: Eval
+on: { push: { branches: [gdelt-test] } }
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd backend && npm ci && node src/eval.js
