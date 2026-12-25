@@ -15,11 +15,10 @@ P
   echo "tap $1 -> $(cat xy)"; adb shell input tap $(cat xy); sleep 3; }
 sleep 40; tap 'Wait'; s 1-start
 tap 'بلّغ عن'
-adb shell input tap 540 1000; sleep 3
-tap 'احتجاج'; s 2-report
+sleep 6; tap 'احتجاج'; s 2-report
 tap 'بلّغ'; sleep 5; s 3-pin
 adb shell input tap 540 1200; sleep 3; s 4-details
 tap 'ما زالت'
-adb shell input tap 540 1200; sleep 3; tap 'ما زالت'; sleep 5
+adb shell input tap 540 1200; sleep 3; tap 'ما زالت'; sleep 5; s 4b-line
 adb shell input swipe 540 1900 540 900 300; sleep 3; s 5-confirmed
 P=$(adb shell pidof com.feyyeousal.feyye_ousal); adb logcat -d --pid=$P | grep -E "flutter|Mbgl|FATAL" | tail -60 > shots/log.txt

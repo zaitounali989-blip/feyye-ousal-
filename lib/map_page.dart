@@ -124,10 +124,15 @@ class _MapPageState extends State<MapPage> {
     _draw();
   }
 
-  void _startReport() => setState(() {
-        if (!Api.reportsEnabled) _testMode = true;
-        _picking = true;
-      });
+  void _startReport() {
+    setState(() {
+      if (!Api.reportsEnabled) _testMode = true;
+      _picking = true;
+    });
+    // Men 2arib la yen7att l dabbous 3al tari2 l mazbouta.
+    final zoom = _map?.cameraPosition?.zoom ?? 0;
+    if (zoom < 14.5) _map?.animateCamera(CameraUpdate.zoomTo(14.5));
+  }
 
   Future<void> _submit(String reason) async {
     final target = _map?.cameraPosition?.target;
@@ -537,7 +542,7 @@ class _MapPageState extends State<MapPage> {
     final height = MediaQuery.sizeOf(context).height;
     final style = _style;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
       child: PopScope(
         canPop: !_picking,
         onPopInvokedWithResult: (didPop, _) {
@@ -605,7 +610,7 @@ class _MapPageState extends State<MapPage> {
               DraggableScrollableSheet(
                 initialChildSize: .24,
                 minChildSize: .15,
-                maxChildSize: .8,
+                maxChildSize: .72,
                 snap: true,
                 snapSizes: const [.24, .5],
                 builder: (_, scroll) => Material(
