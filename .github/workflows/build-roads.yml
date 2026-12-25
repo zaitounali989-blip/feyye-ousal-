@@ -1,0 +1,18 @@
+name: Build roads
+on:
+  workflow_dispatch:
+  push: { branches: [main], paths: ["backend/src/build-roads.js", "backend/src/places.js"] }
+permissions: { contents: write }
+jobs:
+  roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd backend && node src/build-roads.js
+      - name: Commit when changed
+        run: |
+          git add backend/src/roads.json
+          git diff --cached --quiet && exit 0
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Update road shapes from OpenStreetMap"
+          git pull -q --rebase && git push -q

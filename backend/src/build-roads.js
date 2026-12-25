@@ -1,0 +1,62 @@
+// Bijib shakl l tari2 l 7a2i2e men OpenStreetMap (Overpass) la kel mawke3, marra we7de.
+import { writeFile } from 'node:fs/promises';
+import { places } from './places.js';
+import { normalize } from './extract.js';
+
+const RADIUS = 450; // metr men kel jehe
+const RANK = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, residential: 1, unclassified: 1 };
+const rad = (d) => (d * Math.PI) / 180;
+export const meters = ([a, b], [c, d]) => 12742e3 * Math.asin(Math.sqrt(
+  Math.sin(rad(c - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2));
+
+const densify = (pts) => pts.flatMap((p, i) => {
+  if (!i) return [p];
+  const q = pts[i - 1], n = Math.max(1, Math.ceil(meters(q, p) / 40));
+  return Array.from({ length: n }, (_, k) => [q[0] + (p[0] - q[0]) * (k + 1) / n, q[1] + (p[1] - q[1]) * (k + 1) / n]);
+});
+
+export function pickRoad(place, ways) {
+  const c = [place.lat, place.lng];
+  const near = ways.map((w) => {
+    const pts = densify(w.geometry.map((g) => [g.lat, g.lon]));
+    return { w, pts, d: Math.min(...pts.map((p) => meters(c, p))) };
+  }).filter((x) => x.d < RADIUS);
+  const names = place.aliases.map(normalize).filter((a) => a.length > 3);
+  const text = (t) => normalize([t.name, t['name:ar'], t['name:en'], t.alt_name, t.bridge_name, t['bridge:name']].filter(Boolean).join(' | '));
+  const score = (x) => (names.some((n) => text(x.w.tags).includes(n)) ? 5 : 0)
+    + (RANK[x.w.tags.highway.replace('_link', '')] ?? 0) - (x.w.tags.highway.endsWith('_link') ? 2 : 0) - x.d / 80;
+  const best = near.sort((a, b) => score(b) - score(a))[0];
+  if (!best) return null;
+  const key = (t) => t.name ?? t.ref ?? '';
+  const same = near.filter((x) => x.w.id === best.w.id
+    || (key(best.w.tags) && key(x.w.tags) === key(best.w.tags) && !x.w.tags.highway.endsWith('_link')));
+  // L markaz: a2rab no2ta 3al tari2 nafsa.
+  const center = best.pts.reduce((m, p) => (meters(c, p) < meters(c, m) ? p : m));
+  const lines = [];
+  for (const { pts } of same) {
+    let cur = [];
+    for (const p of [...pts, null]) {
+      if (p && meters(center, p) <= RADIUS) cur.push(p.map((v) => +v.toFixed(5)));
+      else { if (cur.length > 1) lines.push(cur); cur = []; }
+    }
+  }
+  return { road: key(best.w.tags) || best.w.tags.highway, moved: Math.round(meters(c, center)), center: center.map((v) => +v.toFixed(5)), lines };
+}
+
+if (process.argv[1]?.endsWith('build-roads.js')) {
+  const list = places.filter((p) => !p.area);
+  const kinds = '^(motorway|trunk|primary|secondary|tertiary)(_link)?$';
+  const query = `[out:json][timeout:120];(${list.map((p) => `way(around:${RADIUS},${p.lat},${p.lng})[highway~"${kinds}"];`).join('')});out geom tags;`;
+  const res = await fetch('https://overpass-api.de/api/interpreter', {
+    method: 'POST', body: new URLSearchParams({ data: query }), headers: { 'user-agent': 'FeyyeOusal/0.3 (one-off road lookup)' },
+  });
+  if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
+  const ways = (await res.json()).elements;
+  const out = {};
+  for (const p of list) {
+    const r = pickRoad(p, ways);
+    console.log(`ROAD ${p.id} | ${r ? `${r.road} | moved ${r.moved}m | ${r.lines.length} lines` : 'NONE'}`);
+    if (r) out[p.id] = { center: r.center, lines: r.lines };
+  }
+  await writeFile('src/roads.json', JSON.stringify(out));
+}
