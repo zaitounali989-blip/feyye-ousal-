@@ -1,6 +1,6 @@
 name: Fetch news
 on:
-  schedule: [{ cron: "*/5 * * * *" }]
+  schedule: [{ cron: "*/10 * * * *" }]
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: fetch, cancel-in-progress: false }

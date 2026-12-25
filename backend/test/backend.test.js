@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { extract } from '../src/extract.js';
 import { build } from '../src/build.js';
 import { parseUpdates } from '../src/sources/telegram.js';
+import { htmlToLines, parseJanoubia } from '../src/sources/janoubia.js';
 import { parseFeed } from '../src/sources/lbci.js';
 
 const run = (title, text = '') => {
@@ -102,4 +103,21 @@ test('telegram: only the allowed channel, caption included', () => {
   assert.equal(posts.length, 1);
   assert.equal(posts[0].title, 'سطر أول');
   assert.equal(posts[0].url, 'https://t.me/bintjbeilnews/7');
+});
+
+test('janoubia: list of closed roads in the article body', () => {
+  const text = htmlToLines('<h2>إليكم الطرقات المقطوعة صباح اليوم:</h2><ul><li>أوتوستراد رياق – بعلبك.</li><li>جسر الصفير – الحازمية.</li><li>غاليري سمعان.</li></ul><p>وتحدث الوزير عن طرابلس.</p>');
+  const r = run('مناصرون يواصلون قطع الطرقات في عدد من المناطق اللبنانية', text);
+  assert.deepEqual(r, { general: false, riyaq: 'closed', 'safir-bridge': 'closed', hazmieh: 'closed', 'galerie-semaan': 'closed' });
+});
+test('janoubia: prose, past closures and plans', () => {
+  const r = run('ما الطرق التي أُقفلت مساءً؟', 'أقدم محتجون على قطع طريق جسر الرينغ في بيروت.\nوكانت قد قطعت الطريق في الناعمة قبل إعادة فتحها.\nتحضيرات لقطع طريق خلدة.');
+  assert.deepEqual(r, { general: false, ring: 'closed' });
+});
+test('janoubia: feed layout, digests dropped, body only for road titles', () => {
+  const item = (t) => `<item><title>${t}</title><link>https://janoubia.com/x/</link><pubDate>Fri, 25 Dec 2026 15:31:44 +0000</pubDate><guid isPermaLink="false">g</guid><description><![CDATA[d]]></description><content:encoded><![CDATA[<p>قطع طريق خلدة</p>]]></content:encoded></item>`;
+  const posts = parseJanoubia(`<rss version="2.0"><channel>${item('قطع طرقات في بيروت')}${item('أسرار الصحف')}${item('خبر سياسي')}</channel></rss>`);
+  assert.equal(posts.length, 2);
+  assert.equal(posts[0].text, 'قطع طريق خلدة');
+  assert.equal(posts[1].text, '');
 });
