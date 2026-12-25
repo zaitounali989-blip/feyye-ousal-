@@ -11,7 +11,7 @@ class Diag extends StatefulWidget {
 }
 
 class _DiagState extends State<Diag> {
-  static const names = ['raw', 'hide', 'arabic', 'bright', 'textureview', 'latin'];
+  static const names = ['raw', 'hide', 'arabic', 'bright', 'latin'];
   int i = 0;
   @override
   void initState() {
@@ -31,7 +31,6 @@ class _DiagState extends State<Diag> {
         key: ValueKey(v),
         styleString: 'https://tiles.openfreemap.org/styles/${v == 'bright' ? 'bright' : 'liberty'}',
         initialCameraPosition: const CameraPosition(target: LatLng(33.872, 35.515), zoom: 12.5),
-        textureMode: v == 'textureview',
         onMapCreated: (m) => c = m,
         onStyleLoadedCallback: () async {
           final m = c!;
