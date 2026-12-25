@@ -1,17 +1,34 @@
-name: Screenshot test
-on: workflow_dispatch
+name: Diag
+on: { push: { branches: [diag] } }
 permissions: { contents: write }
 jobs:
   shot:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: actions/checkout@v4
-      - run: curl -fsSL -o app.apk https://github.com/${{ github.repository }}/releases/download/latest/feyye-ousal.apk
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      # Nafs l tawki3 kel marra, la y2bal l telephone l update.
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: debug-keystore-v1 }
+      - name: Create Android project
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          flutter create --platforms=android --org com.feyyeousal --project-name feyye_ousal .
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="فيي أوصل؟"/' $M
+          sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' $M
+          grep -q 'permission.INTERNET' $M
+      - run: flutter pub get
+      - run: flutter build apk --release --target-platform android-x64 && cp build/app/outputs/flutter-apk/app-release.apk app.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -19,9 +36,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           script: bash .github/screenshot.sh
-      - name: Publish to the screenshots branch
+      - name: Publish to the diag-shots branch
         if: always()
         run: |
-          cd shots && git init -q -b screenshots && git add -A
-          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "screenshots"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
+          cd shots && git init -q -b diag-shots && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "diag-shots"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" diag-shots
