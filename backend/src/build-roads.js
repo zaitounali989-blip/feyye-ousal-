@@ -78,6 +78,15 @@ if (process.argv[1]?.endsWith('build-roads.js')) {
   console.log(`ROADS from ${tiles.size} tiles: ${ways.length} lines`);
   const out = {};
   for (const p of list) {
+    const seen = {};
+    for (const w of ways) {
+      const nm = w.tags['name:ar'] ?? w.tags.name ?? w.tags.ref; if (!nm || (RANK[w.tags.highway.replace('_link', '')] ?? 0) < 2) continue;
+      const pts = densify(w.geometry.map((g) => [g.lat, g.lon]));
+      for (const q of pts) { const d = meters([p.lat, p.lng], q); const k = `${nm}${w.tags.ref ? `(${w.tags.ref})` : ''}/${w.tags.highway}`; if (d < 1200 && d < (seen[k]?.d ?? 1e9)) seen[k] = { d: Math.round(d), at: q.map((v) => v.toFixed(4)).join(',') }; }
+    }
+    console.log(`CAND ${p.id} | ${Object.entries(seen).sort((x, y) => x[1].d - y[1].d).slice(0, 9).map(([k, v]) => `${k}@${v.d}m[${v.at}]`).join(' ; ')}`);
+  }
+  for (const p of list) {
     const r = pickRoad(p, ways);
     console.log(`ROAD ${p.id} | ${r ? `${r.road} | moved ${r.moved}m | ${r.lines.length} lines` : 'NONE'}`);
     if (r) out[p.id] = { center: r.center, lines: r.lines };
