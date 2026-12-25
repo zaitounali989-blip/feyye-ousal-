@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
-      - run: cd backend && node src/build-roads.js
+      - run: cd backend && npm ci && node src/build-roads.js
       - name: Commit when changed
         run: |
           git add backend/src/roads.json

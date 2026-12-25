@@ -1,10 +1,10 @@
-// Bijib shakl l tari2 l 7a2i2e men OpenStreetMap (Overpass) la kel mawke3, marra we7de.
+// Bijib shakl l tari2 l 7a2i2e men OpenStreetMap (OpenFreeMap vector tiles) la kel mawke3, marra we7de.
 import { writeFile } from 'node:fs/promises';
 import { places } from './places.js';
 import { normalize } from './extract.js';
 
 const RADIUS = 450; // metr men kel jehe
-const RANK = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, residential: 1, unclassified: 1 };
+const RANK = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, minor: 1 };
 const rad = (d) => (d * Math.PI) / 180;
 export const meters = ([a, b], [c, d]) => 12742e3 * Math.asin(Math.sqrt(
   Math.sin(rad(c - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2));
@@ -45,13 +45,37 @@ export function pickRoad(place, ways) {
 
 if (process.argv[1]?.endsWith('build-roads.js')) {
   const list = places.filter((p) => !p.area);
-  const kinds = '^(motorway|trunk|primary|secondary|tertiary)(_link)?$';
-  const query = `[out:json][timeout:120];(${list.map((p) => `way(around:${RADIUS},${p.lat},${p.lng})[highway~"${kinds}"];`).join('')});out geom tags;`;
-  const res = await fetch('https://overpass-api.de/api/interpreter', {
-    method: 'POST', body: new URLSearchParams({ data: query }), headers: { 'user-agent': 'FeyyeOusal/0.3 (one-off road lookup)' },
-  });
-  if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
-  const ways = (await res.json()).elements;
+  const { VectorTile } = await import('@mapbox/vector-tile');
+  const { default: Pbf, PbfReader } = await import('pbf');
+  const Reader = PbfReader ?? Pbf;
+  const Z = 14, n = 2 ** Z;
+  const tx = (lng) => ((lng + 180) / 360) * n;
+  const ty = (lat) => ((1 - Math.asinh(Math.tan(rad(lat))) / Math.PI) / 2) * n;
+  const tiles = new Set();
+  for (const p of list) for (const dx of [-0.35, 0.35]) for (const dy of [-0.35, 0.35]) {
+    tiles.add(`${Math.floor(tx(p.lng) + dx)}/${Math.floor(ty(p.lat) + dy)}`);
+  }
+  const { tiles: [template] } = await (await fetch('https://tiles.openfreemap.org/planet')).json();
+  const ways = [];
+  for (const t of tiles) {
+    const [x, y] = t.split('/').map(Number);
+    const res = await fetch(template.replace('{z}', Z).replace('{x}', x).replace('{y}', y));
+    if (!res.ok) { console.log(`tile ${t}: HTTP ${res.status}`); continue; }
+    const tile = new VectorTile(new Reader(new Uint8Array(await res.arrayBuffer())));
+    for (const layerName of ['transportation_name', 'transportation']) {
+      const layer = tile.layers[layerName];
+      for (let i = 0; i < (layer?.length ?? 0); i++) {
+        const f = layer.feature(i);
+        const { class: cls, ramp, ...rest } = f.properties;
+        if (f.type !== 2 || !RANK[cls]) continue;
+        const g = f.toGeoJSON(x, y, Z).geometry;
+        for (const line of g.type === 'LineString' ? [g.coordinates] : g.coordinates) {
+          ways.push({ id: ways.length, tags: { ...rest, highway: cls + (ramp ? '_link' : '') }, geometry: line.map(([lon, lat]) => ({ lat, lon })) });
+        }
+      }
+    }
+  }
+  console.log(`ROADS from ${tiles.size} tiles: ${ways.length} lines`);
   const out = {};
   for (const p of list) {
     const r = pickRoad(p, ways);
