@@ -7,7 +7,7 @@ export const places = [
   p('bechara-khoury', 'تقاطع بشارة الخوري', 33.8872, 35.5060, ['beshara khoury', 'bechara el khoury', 'bechara khoury', 'beshara el khoury', 'بشارة الخوري']),
   p('tayouneh', 'الطيونة', 33.8703, 35.5165, ['tayouneh', 'tayyouneh', 'الطيونة']),
   p('galerie-semaan', 'غاليري سمعان', 33.8555, 35.5255, ['galerie semaan', 'gallery semaan', 'غاليري سمعان']),
-  p('kfarshima', 'جسر كفرشيما', 33.8180, 35.5330, ['kfarshima', 'kfarchima', 'كفرشيما']),
+  p('kfarshima', 'جسر كفرشيما', 33.8205, 35.5267, ['kfarshima', 'kfarchima', 'كفرشيما']),
   p('hazmieh', 'جسر الحازمية', 33.8560, 35.5370, ['hazmieh', 'الحازمية']),
   p('sainte-therese', 'سانت تيريز - الحدث', 33.8400, 35.5290, ['sainte therese road in hadath', 'sainte therese', 'saint therese', 'سانت تيريز']),
   p('hadath', 'الحدث', 33.8370, 35.5280, ['hadath', 'الحدث']),

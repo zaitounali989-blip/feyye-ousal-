@@ -1,8 +1,18 @@
 // Bijib shakl l tari2 l 7a2i2e men OpenStreetMap (OpenFreeMap vector tiles) la kel mawke3, marra we7de.
 import { writeFile } from 'node:fs/promises';
 import { places } from './places.js';
-import { normalize } from './extract.js';
 
+// L tari2 l ma2souda la kel mawke3 (esem aw ref 3a OpenStreetMap). Li mesh hon: 3aleme bala khat.
+const ROADS = {
+  ring: /فؤاد شهاب/, 'burj-murr': /فؤاد شهاب/, 'bechara-khoury': /بشارة الخوري/, tayouneh: /سامي الصلح/,
+  'galerie-semaan': /^A3$/, hazmieh: /^M30$/, 'jisr-wati': /^M30$/, hadath: /^A3$/, kfarshima: /^A3$/, choueifat: /^A3$/,
+  'old-airport-road': /الإمام الخميني/, cocodi: /الإمام الخميني/, 'ziad-rahbani': /^M51$/, 'airport-road': /^M51$/,
+  hamra: /شارع الحمرا/, 'ain-mreisseh': /^A1 RING$/, 'salim-salam': /سليم سل/, 'riad-solh': /رياض الصلح/, cola: /^M51$/,
+  'corniche-mazraa': /صائب سلام/, qasqas: /حميد فرنجية/, dora: /^M51$/, 'nahr-el-mot': /^M51$/, 'jal-el-dib': /^M51$/,
+  antelias: /^M51$/, 'nahr-el-kalb': /^M51$/, zouk: /^M51$/, khalde: /^M51$/, naameh: /^M51$/, damour: /^M51$/, jiyeh: /^M51$/,
+  ouzai: /^A510$/, 'dahr-baidar': /^A30$/, chtaura: /^A30$/, taalabaya: /^A4$/, jalala: /^A4$/, masnaa: /^A30$/,
+};
+const REACH = 1300;
 const RADIUS = 450; // metr men kel jehe
 const RANK = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, minor: 1 };
 const rad = (d) => (d * Math.PI) / 180;
@@ -16,20 +26,15 @@ const densify = (pts) => pts.flatMap((p, i) => {
 });
 
 export function pickRoad(place, ways) {
+  const want = ROADS[place.id];
+  if (!want) return null;
   const c = [place.lat, place.lng];
-  const near = ways.map((w) => {
-    const pts = densify(w.geometry.map((g) => [g.lat, g.lon]));
-    return { w, pts, d: Math.min(...pts.map((p) => meters(c, p))) };
-  }).filter((x) => x.d < RADIUS);
-  const names = place.aliases.map(normalize).filter((a) => a.length > 3);
-  const text = (t) => normalize([t.name, t['name:ar'], t['name:en'], t.alt_name, t.bridge_name, t['bridge:name']].filter(Boolean).join(' | '));
-  const score = (x) => (names.some((n) => text(x.w.tags).includes(n)) ? 5 : 0)
-    + (RANK[x.w.tags.highway.replace('_link', '')] ?? 0) - (x.w.tags.highway.endsWith('_link') ? 2 : 0) - x.d / 80;
-  const best = near.sort((a, b) => score(b) - score(a))[0];
+  const same = ways
+    .filter((w) => !w.tags.highway.endsWith('_link') && [w.tags.name, w.tags['name:ar'], w.tags.ref].some((v) => v && want.test(v)))
+    .map((w) => ({ w, pts: densify(w.geometry.map((g) => [g.lat, g.lon])) }))
+    .map((x) => ({ ...x, d: Math.min(...x.pts.map((p) => meters(c, p))) }));
+  const best = same.filter((x) => x.d < REACH).sort((x, y) => x.d - y.d)[0];
   if (!best) return null;
-  const key = (t) => t.name ?? t.ref ?? '';
-  const same = near.filter((x) => x.w.id === best.w.id
-    || (key(best.w.tags) && key(x.w.tags) === key(best.w.tags) && !x.w.tags.highway.endsWith('_link')));
   // L markaz: a2rab no2ta 3al tari2 nafsa.
   const center = best.pts.reduce((m, p) => (meters(c, p) < meters(c, m) ? p : m));
   const lines = [];
@@ -40,7 +45,7 @@ export function pickRoad(place, ways) {
       else { if (cur.length > 1) lines.push(cur); cur = []; }
     }
   }
-  return { road: key(best.w.tags) || best.w.tags.highway, moved: Math.round(meters(c, center)), center: center.map((v) => +v.toFixed(5)), lines };
+  return { road: best.w.tags.name ?? best.w.tags.ref, moved: Math.round(meters(c, center)), center: center.map((v) => +v.toFixed(5)), lines };
 }
 
 if (process.argv[1]?.endsWith('build-roads.js')) {
@@ -52,7 +57,7 @@ if (process.argv[1]?.endsWith('build-roads.js')) {
   const tx = (lng) => ((lng + 180) / 360) * n;
   const ty = (lat) => ((1 - Math.asinh(Math.tan(rad(lat))) / Math.PI) / 2) * n;
   const tiles = new Set();
-  for (const p of list) for (const dx of [-0.35, 0.35]) for (const dy of [-0.35, 0.35]) {
+  for (const p of list) for (const dx of [-0.6, 0.6]) for (const dy of [-0.6, 0.6]) {
     tiles.add(`${Math.floor(tx(p.lng) + dx)}/${Math.floor(ty(p.lat) + dy)}`);
   }
   const { tiles: [template] } = await (await fetch('https://tiles.openfreemap.org/planet')).json();
@@ -77,15 +82,6 @@ if (process.argv[1]?.endsWith('build-roads.js')) {
   }
   console.log(`ROADS from ${tiles.size} tiles: ${ways.length} lines`);
   const out = {};
-  for (const p of list) {
-    const seen = {};
-    for (const w of ways) {
-      const nm = w.tags['name:ar'] ?? w.tags.name ?? w.tags.ref; if (!nm || (RANK[w.tags.highway.replace('_link', '')] ?? 0) < 2) continue;
-      const pts = densify(w.geometry.map((g) => [g.lat, g.lon]));
-      for (const q of pts) { const d = meters([p.lat, p.lng], q); const k = `${nm}${w.tags.ref ? `(${w.tags.ref})` : ''}/${w.tags.highway}`; if (d < 1200 && d < (seen[k]?.d ?? 1e9)) seen[k] = { d: Math.round(d), at: q.map((v) => v.toFixed(4)).join(',') }; }
-    }
-    console.log(`CAND ${p.id} | ${Object.entries(seen).sort((x, y) => x[1].d - y[1].d).slice(0, 9).map(([k, v]) => `${k}@${v.d}m[${v.at}]`).join(' ; ')}`);
-  }
   for (const p of list) {
     const r = pickRoad(p, ways);
     console.log(`ROAD ${p.id} | ${r ? `${r.road} | moved ${r.moved}m | ${r.lines.length} lines` : 'NONE'}`);

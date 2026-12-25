@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { extract } from './extract.js';
+
+let roads = {};
+try { roads = JSON.parse(readFileSync(new URL('./roads.json', import.meta.url), 'utf8')); } catch { /* bala khtout */ }
 
 const HOUR = 3600e3;
 export const CLOSED_TTL = 3 * HOUR;
@@ -22,7 +26,8 @@ export function build(batches, previous, now = new Date()) {
         const old = points.get(place.id);
         if (old && old.publishedAt > base.publishedAt) continue;
         points.set(place.id, {
-          id: place.id, name: place.ar, lat: place.lat, lng: place.lng, area: place.area, status, ...base,
+          id: place.id, name: place.ar, lat: roads[place.id]?.center[0] ?? place.lat, lng: roads[place.id]?.center[1] ?? place.lng,
+          ...(status === 'closed' && roads[place.id] ? { road: roads[place.id].lines } : {}), area: place.area, status, ...base,
           expiresAt: new Date(+at + (status === 'closed' ? CLOSED_TTL : OPEN_TTL)).toISOString(),
         });
       }
