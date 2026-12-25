@@ -1,0 +1,168 @@
+--------- beginning of main
+12-25 17:19:16.068  3463  3463 I sal.feyye_ousal: Using CollectorTypeCC GC.
+12-25 17:19:16.069  3463  3463 W sal.feyye_ousal: Unexpected CPU variant for x86: x86_64.
+12-25 17:19:16.069  3463  3463 W sal.feyye_ousal: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-25 17:19:16.079  3463  3463 E sal.feyye_ousal: Not starting debugger since process cannot load the jdwp agent.
+12-25 17:19:16.695  3463  3463 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10192; state: ENABLED
+12-25 17:19:16.695  3463  3463 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10192; state: ENABLED
+12-25 17:19:16.714  3463  3463 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-25 17:19:16.714  3463  3463 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-25 17:19:16.716  3463  3463 D nativeloader: Configuring clns-6 for other apk /data/app/~~yARjrJrh22vawILh7G4OzA==/com.feyyeousal.feyye_ousal-SbbD0Mg3coh55wPo_1OeMA==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~yARjrJrh22vawILh7G4OzA==/com.feyyeousal.feyye_ousal-SbbD0Mg3coh55wPo_1OeMA==/lib/x86_64:/data/app/~~yARjrJrh22vawILh7G4OzA==/com.feyyeousal.feyye_ousal-SbbD0Mg3coh55wPo_1OeMA==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.feyyeousal.feyye_ousal
+12-25 17:19:16.730  3463  3463 V GraphicsEnvironment: Currently set values for:
+12-25 17:19:16.730  3463  3463 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-25 17:19:16.730  3463  3463 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-25 17:19:16.730  3463  3463 V GraphicsEnvironment: ANGLE GameManagerService for com.feyyeousal.feyye_ousal: false
+12-25 17:19:16.730  3463  3463 V GraphicsEnvironment: com.feyyeousal.feyye_ousal is not listed in per-application setting
+12-25 17:19:16.730  3463  3463 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-25 17:19:16.757  3463  3500 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-25 17:19:16.759  3463  3500 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-25 17:19:16.761  3463  3500 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-25 17:19:16.806  3463  3507 D skia    : [SkFontMgr Android Parser] '/product/etc/fonts_customization.xml' could not be opened
+12-25 17:19:16.854  3463  3463 W sal.feyye_ousal: type=1400 audit(0.0:18): avc:  denied  { read } for  name="max_map_count" dev="proc" ino=65832 scontext=u:r:untrusted_app:s0:c192,c256,c512,c768 tcontext=u:object_r:proc_max_map_count:s0 tclass=file permissive=0 app=com.feyyeousal.feyye_ousal
+12-25 17:19:16.983  3463  3510 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-25 17:19:17.063  3463  3463 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10192; state: DISABLED
+12-25 17:19:17.063  3463  3463 W OpenGLRenderer: Unknown dataspace 0
+12-25 17:19:17.329  3463  3499 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-25 17:19:17.383  3463  3510 I Gralloc4: mapper 4.x is not supported
+12-25 17:19:17.655  3463  3463 D CompatibilityChangeReporter: Compat change id reported: 236825255; UID 10192; state: ENABLED
+12-25 17:19:18.367  3463  3463 W PlatformViewsController: Unexpected platform view context for view ID 0; some functionality may not work correctly. When constructing a platform view in the factory, ensure that the view returned from PlatformViewFactory#create returns the provided context from getContext(). If you are unable to associate the view with that context, consider using Hybrid Composition instead.
+12-25 17:19:18.451  3463  3463 I Choreographer: Skipped 51 frames!  The application may be doing too much work on its main thread.
+12-25 17:19:18.918  3463  3490 I OpenGLRenderer: Davey! duration=1286ms; Flags=1, FrameTimelineVsyncId=5060, IntendedVsync=71386932124, Vsync=72236932090, InputEventId=0, HandleInputStart=72249232892, AnimationStart=72249233750, PerformTraversalsStart=72249234125, DrawStart=72297947349, FrameDeadline=71403598790, FrameInterval=72238337729, FrameStartTime=16666666, SyncQueued=72298266197, SyncStart=72299076101, IssueDrawCommandsStart=72313249783, SwapBuffers=72459957078, FrameCompleted=72673811797, DequeueBufferDuration=4991292, QueueBufferDuration=288306, GpuCompleted=72673811797, SwapBuffersCompleted=72661607260, DisplayPresentTime=0, CommandSubmissionCompleted=72459957078, 
+12-25 17:19:18.984  3463  3575 I Mbgl-EGLConfigChooser: In emulator: false
+12-25 17:19:19.116  3463  3490 I OpenGLRenderer: Davey! duration=1415ms; Flags=1, FrameTimelineVsyncId=5060, IntendedVsync=71386932124, Vsync=72236932090, InputEventId=0, HandleInputStart=72249232892, AnimationStart=72249233750, PerformTraversalsStart=72249234125, DrawStart=72772132186, FrameDeadline=71403598790, FrameInterval=72238337729, FrameStartTime=16666666, SyncQueued=72772329979, SyncStart=72795449107, IssueDrawCommandsStart=72795545488, SwapBuffers=72795723786, FrameCompleted=72826040337, DequeueBufferDuration=2431050, QueueBufferDuration=1827001, GpuCompleted=72823372819, SwapBuffersCompleted=72826040337, DisplayPresentTime=0, CommandSubmissionCompleted=72795723786, 
+12-25 17:19:19.144  3463  3463 W sal.feyye_ousal: Long monitor contention with owner RenderThread 47 (3575) at void hu.a()(r8-map-id-1eb225b79be59c9287d2e479b70bcd937751715f5ab42995c145fdd614972cfc:282) waiters=0 in void bc0.requestRender() for 105ms
+12-25 17:19:19.157  3463  3463 I Choreographer: Skipped 38 frames!  The application may be doing too much work on its main thread.
+12-25 17:19:19.942  3463  3463 W System  : ClassLoader referenced unknown path: 
+12-25 17:19:19.951  3463  3463 D nativeloader: Configuring clns-7 for other apk . target_sdk_version=36, uses_libraries=, library_path=/data/app/~~yARjrJrh22vawILh7G4OzA==/com.feyyeousal.feyye_ousal-SbbD0Mg3coh55wPo_1OeMA==/lib/x86_64:/data/app/~~yARjrJrh22vawILh7G4OzA==/com.feyyeousal.feyye_ousal-SbbD0Mg3coh55wPo_1OeMA==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.feyyeousal.feyye_ousal
+12-25 17:19:19.975  3463  3635 I Mbgl    : {RenderThread 47}[General]: GPU Identifier: Android Emulator OpenGL ES Translator (Google SwiftShader)
+12-25 17:19:19.984  3463  3588 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[]#4) as ready
+12-25 17:19:19.984  3463  3588 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[]#5) as ready
+12-25 17:19:19.985  3463  3588 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(SurfaceView[]#3) as ready
+12-25 17:19:20.161  3463  3636 D TrafficStats: tagSocket(179) with statsTag=0xffffffff, statsUid=-1
+12-25 17:19:20.172  3463  3575 E EGL_emulation: tid 3575: eglMakeCurrent(1920): error 0x3009 (EGL_BAD_MATCH)
+12-25 17:19:20.173  3463  3575 E libEGL  : eglMakeCurrentImpl:1053 error 3009 (EGL_BAD_MATCH)
+12-25 17:19:20.173  3463  3575 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:19:20.295  3463  3636 D TrafficStats: tagSocket(176) with statsTag=0xffffffff, statsUid=-1
+12-25 17:19:20.304  3463  3475 E BufferQueueProducer: [ImageReader-1080x2062f22m7-3463-0](id:d8700000002,api:1,p:398,c:3463) dequeueBuffer: BufferQueue has been abandoned
+12-25 17:19:20.309  3463  3463 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:19:20.310  3463  3575 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-25 17:19:20.331  3463  3463 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e4dfe55
+12-25 17:19:20.354  3463  3494 E BufferQueueProducer: [ImageReader-1080x2062f22m7-3463-0](id:d8700000002,api:1,p:398,c:3463) dequeueBuffer: BufferQueue has been abandoned
+12-25 17:19:20.394  3463  3490 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-25 17:19:20.430  3463  3631 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-25 17:19:20.582  3463  3463 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@af3b98
+12-25 17:19:20.707  3463  3463 D AutofillManager: Fill dialog is enabled:false, hints=[]
+12-25 17:19:20.730  3463  3642 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-25 17:19:21.227  3463  3463 W PlatformViewsController: Unexpected platform view context for view ID 0; some functionality may not work correctly. When constructing a platform view in the factory, ensure that the view returned from PlatformViewFactory#create returns the provided context from getContext(). If you are unable to associate the view with that context, consider using Hybrid Composition instead.
+12-25 17:19:21.442  3463  3655 I Mbgl-EGLConfigChooser: In emulator: false
+12-25 17:19:21.753  3463  3636 D TrafficStats: tagSocket(171) with statsTag=0xffffffff, statsUid=-1
+12-25 17:19:22.344  3463  3671 D TrafficStats: tagSocket(165) with statsTag=0xffffffff, statsUid=-1
+12-25 17:19:22.524  3463  3642 D EGL_emulation: app_time_stats: avg=233.05ms min=33.50ms max=681.92ms count=5
+12-25 17:19:22.684  3463  3675 D ProfileInstaller: Installing profile for com.feyyeousal.feyye_ousal
+12-25 17:19:23.575  3463  3655 D EGL_emulation: app_time_stats: avg=535.52ms min=339.33ms max=838.57ms count=3
+12-25 17:19:23.822  3463  3642 D EGL_emulation: app_time_stats: avg=324.33ms min=115.35ms max=865.17ms count=4
+12-25 17:19:23.885  3463  3463 I flutter : DIAG raw layers 118: waterway_line_label,water_name_point_label,water_name_line_label,highway-name-path,highway-name-minor,highway-name-major,label_other,label_village,label_town,label_state,label_city,label_city_capital,label_country_3,label_country_2,label_country_1
+12-25 17:19:24.031  3463  3499 D EGL_emulation: app_time_stats: avg=639.76ms min=23.88ms max=2116.01ms count=4
+12-25 17:19:24.648  3463  3655 D EGL_emulation: app_time_stats: avg=267.67ms min=88.45ms max=446.38ms count=4
+12-25 17:19:24.947  3463  3642 D EGL_emulation: app_time_stats: avg=187.43ms min=85.07ms max=287.00ms count=6
+12-25 17:19:25.738  3463  3655 D EGL_emulation: app_time_stats: avg=217.89ms min=37.58ms max=305.86ms count=5
+12-25 17:19:26.166  3463  3642 D EGL_emulation: app_time_stats: avg=304.53ms min=205.39ms max=501.43ms count=4
+12-25 17:19:26.414  3463  3471 W sal.feyye_ousal: Cleared Reference was only reachable from finalizer (only reported once)
+12-25 17:19:26.415  3463  3471 I sal.feyye_ousal: NativeAlloc concurrent copying GC freed 43689(2911KB) AllocSpace objects, 10(636KB) LOS objects, 49% free, 3801KB/7603KB, paused 53us,46us total 221.107ms
+12-25 17:19:26.896  3463  3655 D EGL_emulation: app_time_stats: avg=385.95ms min=150.25ms max=524.22ms count=3
+12-25 17:19:27.203  3463  3642 D EGL_emulation: app_time_stats: avg=205.75ms min=118.80ms max=355.20ms count=5
+12-25 17:19:28.925  3463  3655 D EGL_emulation: app_time_stats: avg=405.83ms min=40.19ms max=1076.69ms count=5
+12-25 17:19:29.070  3463  3642 D EGL_emulation: app_time_stats: avg=373.33ms min=131.94ms max=876.32ms count=5
+12-25 17:19:30.955  3463  3655 D EGL_emulation: app_time_stats: avg=2029.74ms min=2029.74ms max=2029.74ms count=1
+12-25 17:19:31.262  3463  3642 D EGL_emulation: app_time_stats: avg=2189.84ms min=2189.84ms max=2189.84ms count=1
+12-25 17:19:50.867  3463  3642 D EGL_emulation: app_time_stats: avg=6535.00ms min=391.20ms max=18801.19ms count=3
+12-25 17:19:51.108  3463  3463 W PlatformViewsController: Unexpected platform view context for view ID 1; some functionality may not work correctly. When constructing a platform view in the factory, ensure that the view returned from PlatformViewFactory#create returns the provided context from getContext(). If you are unable to associate the view with that context, consider using Hybrid Composition instead.
+12-25 17:19:51.126  3463  3655 E EGL_emulation: tid 3655: eglMakeCurrent(1920): error 0x3009 (EGL_BAD_MATCH)
+12-25 17:19:51.126  3463  3655 E libEGL  : eglMakeCurrentImpl:1053 error 3009 (EGL_BAD_MATCH)
+12-25 17:19:51.126  3463  3655 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:19:51.126  3463  3463 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:19:51.220  3463  3655 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-25 17:19:51.236  3463  3463 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@67611fc
+12-25 17:19:51.340  3463  5086 I Mbgl-EGLConfigChooser: In emulator: false
+12-25 17:19:52.159  3463  3642 D EGL_emulation: app_time_stats: avg=646.00ms min=445.18ms max=846.82ms count=2
+12-25 17:19:52.675  3463  3463 I flutter : DIAG hide layers 118: waterway_line_label,water_name_point_label,water_name_line_label,highway-name-path,highway-name-minor,highway-name-major,label_other,label_village,label_town,label_state,label_city,label_city_capital,label_country_3,label_country_2,label_country_1
+12-25 17:19:53.053  3463  3499 D EGL_emulation: app_time_stats: avg=393.02ms min=76.02ms max=1156.06ms count=4
+12-25 17:19:53.056  3463  5086 D EGL_emulation: app_time_stats: avg=222.15ms min=88.45ms max=414.43ms count=5
+12-25 17:19:53.259  3463  3642 D EGL_emulation: app_time_stats: avg=157.18ms min=64.87ms max=292.90ms count=7
+12-25 17:19:54.366  3463  5086 D EGL_emulation: app_time_stats: avg=261.94ms min=139.96ms max=480.60ms count=5
+12-25 17:19:54.555  3463  3642 D EGL_emulation: app_time_stats: avg=215.88ms min=87.74ms max=380.61ms count=6
+12-25 17:19:55.014  3463  3471 I sal.feyye_ousal: NativeAlloc concurrent copying GC freed 19169(1997KB) AllocSpace objects, 16(1364KB) LOS objects, 49% free, 3248KB/6496KB, paused 35us,32us total 529.141ms
+12-25 17:19:55.477  3463  5086 D EGL_emulation: app_time_stats: avg=181.88ms min=73.95ms max=301.61ms count=6
+12-25 17:19:55.598  3463  3642 D EGL_emulation: app_time_stats: avg=208.40ms min=130.56ms max=286.80ms count=5
+12-25 17:19:57.672  3463  5086 D EGL_emulation: app_time_stats: avg=1097.32ms min=285.83ms max=1908.81ms count=2
+12-25 17:19:57.847  3463  3642 D EGL_emulation: app_time_stats: avg=749.25ms min=146.44ms max=1852.59ms count=3
+12-25 17:19:58.801  3463  5086 D EGL_emulation: app_time_stats: avg=564.50ms min=470.64ms max=658.36ms count=2
+12-25 17:19:58.940  3463  3642 D EGL_emulation: app_time_stats: avg=546.55ms min=488.43ms max=604.66ms count=2
+12-25 17:20:19.565  3463  3642 D EGL_emulation: app_time_stats: avg=10312.50ms min=432.82ms max=20192.20ms count=2
+12-25 17:20:20.798  3463  3642 D EGL_emulation: app_time_stats: avg=1233.19ms min=1233.19ms max=1233.19ms count=1
+12-25 17:20:20.878  3463  3463 W PlatformViewsController: Unexpected platform view context for view ID 2; some functionality may not work correctly. When constructing a platform view in the factory, ensure that the view returned from PlatformViewFactory#create returns the provided context from getContext(). If you are unable to associate the view with that context, consider using Hybrid Composition instead.
+12-25 17:20:20.896  3463  5086 E EGL_emulation: tid 5086: eglMakeCurrent(1920): error 0x3009 (EGL_BAD_MATCH)
+12-25 17:20:20.896  3463  5086 E libEGL  : eglMakeCurrentImpl:1053 error 3009 (EGL_BAD_MATCH)
+12-25 17:20:20.896  3463  5086 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:20:20.897  3463  3463 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:20:20.969  3463  5086 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-25 17:20:20.995  3463  3463 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@d20db95
+12-25 17:20:21.371  3463  5560 I Mbgl-EGLConfigChooser: In emulator: false
+12-25 17:20:22.050  3463  3642 D EGL_emulation: app_time_stats: avg=625.62ms min=444.25ms max=806.98ms count=2
+12-25 17:20:22.218  3463  3463 I flutter : DIAG arabic layers 118: waterway_line_label,water_name_point_label,water_name_line_label,highway-name-path,highway-name-minor,highway-name-major,label_other,label_village,label_town,label_state,label_city,label_city_capital,label_country_3,label_country_2,label_country_1
+12-25 17:20:22.729  3463  3499 D EGL_emulation: app_time_stats: avg=327.18ms min=82.81ms max=886.50ms count=4
+12-25 17:20:23.133  3463  3642 D EGL_emulation: app_time_stats: avg=145.66ms min=69.61ms max=308.42ms count=7
+12-25 17:20:23.246  3463  5560 D EGL_emulation: app_time_stats: avg=217.30ms min=108.11ms max=427.22ms count=6
+12-25 17:20:24.231  3463  3642 D EGL_emulation: app_time_stats: avg=183.00ms min=129.12ms max=277.12ms count=6
+12-25 17:20:24.383  3463  5560 D EGL_emulation: app_time_stats: avg=213.36ms min=23.48ms max=379.67ms count=5
+12-25 17:20:25.440  3463  3642 D EGL_emulation: app_time_stats: avg=169.00ms min=68.66ms max=295.46ms count=7
+12-25 17:20:25.662  3463  5560 D EGL_emulation: app_time_stats: avg=137.30ms min=29.04ms max=304.51ms count=7
+12-25 17:20:27.297  3463  5560 D EGL_emulation: app_time_stats: avg=1634.92ms min=1634.92ms max=1634.92ms count=1
+12-25 17:20:27.423  3463  3642 D EGL_emulation: app_time_stats: avg=661.07ms min=120.56ms max=1574.40ms count=3
+12-25 17:20:50.823  3463  3642 D EGL_emulation: app_time_stats: avg=11699.85ms min=354.83ms max=23044.88ms count=2
+12-25 17:20:50.882  3463  3463 W PlatformViewsController: Unexpected platform view context for view ID 3; some functionality may not work correctly. When constructing a platform view in the factory, ensure that the view returned from PlatformViewFactory#create returns the provided context from getContext(). If you are unable to associate the view with that context, consider using Hybrid Composition instead.
+12-25 17:20:50.925  3463  5560 E EGL_emulation: tid 5560: eglMakeCurrent(1920): error 0x3009 (EGL_BAD_MATCH)
+12-25 17:20:50.925  3463  5560 E libEGL  : eglMakeCurrentImpl:1053 error 3009 (EGL_BAD_MATCH)
+12-25 17:20:50.925  3463  5560 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:20:50.925  3463  3463 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:20:50.949  3463  5560 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-25 17:20:50.972  3463  3463 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@3cc0dc8
+12-25 17:20:51.254  3463  5947 I Mbgl-EGLConfigChooser: In emulator: false
+12-25 17:20:52.088  3463  3642 D EGL_emulation: app_time_stats: avg=632.45ms min=428.70ms max=836.21ms count=2
+12-25 17:20:52.326  3463  3463 I flutter : DIAG bright layers 126: waterway_line_label,water_name_point_label,water_name_line_label,highway-name-path,highway-name-minor,highway-name-major,label_other,label_village,label_town,label_state,label_city,label_city_capital,label_country_3,label_country_2,label_country_1
+12-25 17:20:53.082  3463  5947 D EGL_emulation: app_time_stats: avg=96.92ms min=16.86ms max=247.03ms count=8
+12-25 17:20:53.226  3463  3642 D EGL_emulation: app_time_stats: avg=156.17ms min=122.96ms max=273.22ms count=7
+12-25 17:20:54.306  3463  3642 D EGL_emulation: app_time_stats: avg=209.54ms min=94.73ms max=334.33ms count=5
+12-25 17:20:54.322  3463  5947 D EGL_emulation: app_time_stats: avg=201.99ms min=29.62ms max=389.11ms count=6
+12-25 17:20:55.360  3463  3642 D EGL_emulation: app_time_stats: avg=210.52ms min=60.28ms max=494.29ms count=5
+12-25 17:20:55.430  3463  5947 D EGL_emulation: app_time_stats: avg=134.97ms min=19.03ms max=242.88ms count=7
+12-25 17:20:57.227  3463  5947 D EGL_emulation: app_time_stats: avg=863.95ms min=383.51ms max=1344.40ms count=2
+12-25 17:20:57.439  3463  3642 D EGL_emulation: app_time_stats: avg=411.20ms min=96.91ms max=1423.49ms count=5
+12-25 17:20:57.719  3463  3471 I sal.feyye_ousal: NativeAlloc concurrent copying GC freed 11844(971KB) AllocSpace objects, 3(188KB) LOS objects, 49% free, 3252KB/6504KB, paused 73us,23us total 331.383ms
+12-25 17:20:58.619  3463  3642 D EGL_emulation: app_time_stats: avg=228.73ms min=83.92ms max=672.62ms count=5
+12-25 17:20:59.103  3463  5947 D EGL_emulation: app_time_stats: avg=938.10ms min=911.87ms max=964.33ms count=2
+12-25 17:20:59.933  3463  3642 D EGL_emulation: app_time_stats: avg=251.02ms min=62.45ms max=487.08ms count=5
+12-25 17:21:20.815  3463  3642 D EGL_emulation: app_time_stats: avg=20881.87ms min=20881.87ms max=20881.87ms count=1
+12-25 17:21:20.947  3463  3463 W PlatformViewsController: Unexpected platform view context for view ID 4; some functionality may not work correctly. When constructing a platform view in the factory, ensure that the view returned from PlatformViewFactory#create returns the provided context from getContext(). If you are unable to associate the view with that context, consider using Hybrid Composition instead.
+12-25 17:21:20.963  3463  5947 E EGL_emulation: tid 5947: eglMakeCurrent(1920): error 0x3009 (EGL_BAD_MATCH)
+12-25 17:21:20.967  3463  5947 E libEGL  : eglMakeCurrentImpl:1053 error 3009 (EGL_BAD_MATCH)
+12-25 17:21:20.967  3463  5947 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:21:20.986  3463  3463 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-25 17:21:21.034  3463  5947 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-25 17:21:21.077  3463  3463 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@5b7fcb1
+12-25 17:21:21.293  3463  6533 I Mbgl-EGLConfigChooser: In emulator: false
+12-25 17:21:21.936  3463  3642 D EGL_emulation: app_time_stats: avg=560.10ms min=391.55ms max=728.64ms count=2
+12-25 17:21:22.118  3463  3463 I flutter : DIAG latin layers 118: waterway_line_label,water_name_point_label,water_name_line_label,highway-name-path,highway-name-minor,highway-name-major,label_other,label_village,label_town,label_state,label_city,label_city_capital,label_country_3,label_country_2,label_country_1
+12-25 17:21:22.472  3463  3499 D EGL_emulation: app_time_stats: avg=272.14ms min=63.93ms max=667.75ms count=4
+12-25 17:21:22.694  3463  3470 I sal.feyye_ousal: JIT allocated 75KB for compiled code of void av.k0(x1, nw)
+12-25 17:21:22.694  3463  3470 I sal.feyye_ousal: Compiler allocated 8622KB to compile void av.k0(x1, nw)
+12-25 17:21:23.007  3463  3642 D EGL_emulation: app_time_stats: avg=144.71ms min=73.04ms max=222.21ms count=7
+12-25 17:21:23.170  3463  6533 D EGL_emulation: app_time_stats: avg=173.90ms min=10.83ms max=680.99ms count=7
+12-25 17:21:24.013  3463  3642 D EGL_emulation: app_time_stats: avg=217.19ms min=117.58ms max=333.85ms count=4
+12-25 17:21:24.241  3463  6533 D EGL_emulation: app_time_stats: avg=147.26ms min=16.20ms max=346.08ms count=6
+12-25 17:21:25.234  3463  3642 D EGL_emulation: app_time_stats: avg=140.03ms min=91.89ms max=223.06ms count=8
+12-25 17:21:25.273  3463  3471 I sal.feyye_ousal: NativeAlloc concurrent copying GC freed 11713(882KB) AllocSpace objects, 2(140KB) LOS objects, 49% free, 3277KB/6554KB, paused 55us,10.090ms total 123.009ms
+12-25 17:21:26.097  3463  6533 D EGL_emulation: app_time_stats: avg=301.82ms min=19.90ms max=1017.09ms count=6
+12-25 17:21:26.417  3463  3642 D EGL_emulation: app_time_stats: avg=591.41ms min=197.55ms max=985.27ms count=2
+12-25 17:21:27.341  3463  6533 D EGL_emulation: app_time_stats: avg=310.85ms min=154.50ms max=449.44ms count=4
+12-25 17:21:27.462  3463  3642 D EGL_emulation: app_time_stats: avg=348.38ms min=307.59ms max=412.28ms count=3
