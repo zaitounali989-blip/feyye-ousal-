@@ -15,6 +15,9 @@ jobs:
       - run: npm ci --prefix backend
       - run: npm test --prefix backend
       - name: Fetch and publish to the data branch
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TEST_CHANNEL: ${{ vars.TEST_CHANNEL }}
         run: |
           mkdir -p "$RUNNER_TEMP/pub"
           if git fetch --depth 1 origin data; then git show FETCH_HEAD:closures.json > "$RUNNER_TEMP/pub/closures.json"; fi

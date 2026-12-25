@@ -5,11 +5,11 @@ export const normalize = (s) => s
   .replace(/[أإآ]/g, 'ا').toLowerCase()
   .replace(/['’`]/g, '').replace(/[-–—_/]/g, ' ').replace(/\s+/g, ' ').trim();
 
-const ROAD = /\b(roads?|highways?|streets?|bridges?|intersections?|traffic|tunnels?|routes?)\b|طريق|طرق|طرقات|اوتوستراد|جسر|السير/;
-const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|قطع|مقطوع|اقفال|مقفل|مغلق/;
-const OPEN = /\b(reopen(s|ed)?|re opened|cleared|(remain(s|ed)?|is|are|now) (fully )?open|unblocked|passable)\b|اعاده فتح|اعادة فتح|اعيد فتح|سالك/;
+const ROAD = /\b(roads?|highways?|streets?|bridges?|intersections?|traffic|tunnels?|routes?)\b|طريق|طرق|اوتوستراد|جسر|السير|نفق|شارع/;
+const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|(قطع|اقفال|اغلاق|اغلق|اقفل|قطعوا|يقطعون|تقطع|تسكير) .*(طريق|طرق|السير|اوتوستراد|جسر|نفق|مدخل|شارع)|(طريق|طرق|السير|اوتوستراد|جسر|نفق|مدخل|شارع).* (مقطوع|مقفل|مغلق|مسكر|قطعت|اقفلت|اغلقت)/;
+const OPEN = /\b(reopen(s|ed)?|re opened|cleared|(remain(s|ed)?|is|are|now) (fully )?open|unblocked|passable)\b|(اعاد[هة]|اعيد|تم|اعاد الجيش) فتح|فتح الطريق|سالك/;
 // 7ake 3an niye, amr, su2al aw l mosta2bal: mesh khabar enno sar.
-const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|دعوات|دعا |دعت |غدا|لا صحه|لا صحة|نفي|نفت|قد /;
+const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|؟|دعوات|(?<!\p{L})(دعا|دعت|يدعو|ندعو|غدا|نفى|نفت|ينفي|تنفي|سيتم|سوف|تهديد|هدد|يهدد|تعليق|رفض|يرفض|مرفوض|ندين|يدين|دان|استنكر|يستنكر|نستنكر|ينتقد|انتقد|منع|لمنع|كاذب|مضلل|مفبرك|شائعه|شائعة|اشاعه|اشاعة|قديمه|قديمة|ارشيف)(?!\p{L})|لا صح|غير صحيح|ليس صحيح/u;
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}\\p{N}])';
@@ -31,8 +31,8 @@ export function findPlaces(text) {
   return [...found.values()];
 }
 
-const clauses = (text) => normalize(text)
-  .split(/[.!;…]+\s*|,? (?:while|but|however|whereas|although)\b,?|(?<=\?)/)
+const clauses = (text) => text.split(/\n+/).map(normalize).join(' . ')
+  .split(/[.!;…]+\s*|,? (?:while|but|however|whereas|although)\b,?|(?<=[?؟])| (?:فيما|بينما|لكن) /)
   .map((s) => s?.trim()).filter(Boolean);
 
 /** Post -> { hits: [{place, status}], general }. general: fi 2ate3 toro2 bas bala mawke3 wade7. */
@@ -46,12 +46,12 @@ export function extract(post) {
     let status = null;
     if (!NOT_FACT.test(c)) {
       // "reopened ... blocked earlier" = fat7et. Ghayr hek, l tnen sawa mesh wade7.
-      if (open && closed) status = /\b(reopened|cleared)\b|اعيد فتح/.test(c) ? 'open' : null;
+      if (open && closed) status = /\b(reopened|cleared)\b|(اعاد[هة]|اعيد|تم|اعاد الجيش) فتح|فتح الطريق/.test(c) ? 'open' : null;
       else if (open) status = 'open';
       else if (closed) status = 'closed';
     }
     const found = findPlaces(c);
-    if (status && (ROAD.test(c) || /\bblock|قطع/.test(c))) {
+    if (status && (ROAD.test(c) || /\bblock/.test(c))) {
       if (status === 'closed' && ROAD.test(c)) general = true;
       for (const place of found) hits.set(place.id, { place, status });
       inherited = status;

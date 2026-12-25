@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extract } from '../src/extract.js';
 import { build } from '../src/build.js';
+import { parseUpdates } from '../src/sources/telegram.js';
 import { parseFeed } from '../src/sources/lbci.js';
 
 const run = (title, text = '') => {
@@ -72,4 +73,30 @@ test('parses the LBCI RSS layout and drops non-Lebanon news', () => {
   assert.equal(posts[0].text, 'Text & more...');
   assert.equal(posts[0].url, 'https://www.lbcgroup.tv/news/lebanon-news/974168/title/en');
   assert.equal(posts[0].publishedAt.toISOString(), '2026-12-24T08:06:44.000Z');
+});
+
+for (const [text, want] of [
+  ['قطع طريق عام بلدة كفرشلان - الضنية بعد إشكال', { general: true }],
+  ['محتجون يقطعون الطريق عند خلدة بالإطارات', { general: false, khalde: 'closed' }],
+  ['وقد قطع محتجون أوتوستراد الناعمة', { general: false, naameh: 'closed' }],
+  ['طريق ضهر البيدر مقطوعة بسبب الثلوج', { general: false, 'dahr-baidar': 'closed' }],
+  ['الجيش يعيد فتح الطريق عند الطيونة', { general: false, tayouneh: 'open' }],
+  ['إعادة فتح طريق المطار القديمة بعد قطعها', { general: false, 'old-airport-road': 'open' }],
+  // Akhbar ma ela 3ale2a
+  ['قطع التيار الكهربائي عن مناطق في صيدا', { general: false }],
+  ['وزير الاقتصاد: قطاع السياحة يتحسن', { general: false }],
+  ['غارة على سيارة على طريق الجية', { general: false }],
+  ['حادث سير مروّع على طريق خلدة', { general: false }],
+  ['أشكّ بلبنانيّة اللي بيحرق الدواليب والشجر وسكر الطرقات', { general: false }],
+  ['خبر قطع طريق الناعمة غير صحيح والصورة قديمة', { general: false }],
+  ['دعوات إلى قطع الطرقات غداً', { general: false }],
+  ['المفتي: قطع الطرقات مرفوض', { general: false }],
+]) test(`telegram: ${text}`, () => assert.deepEqual(run(text), want));
+
+test('telegram: only the allowed channel, caption included', () => {
+  const m = (username, extra) => ({ update_id: 1, channel_post: { message_id: 7, date: 1798200000, chat: { username }, ...extra } });
+  const posts = parseUpdates([m('bintjbeilnews', { caption: 'سطر أول\nسطر ثان' }), m('other', { text: 'x' }), m('bintjbeilnews', {})], 'bintjbeilnews');
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].title, 'سطر أول');
+  assert.equal(posts[0].url, 'https://t.me/bintjbeilnews/7');
 });

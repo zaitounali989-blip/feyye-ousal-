@@ -1,8 +1,8 @@
 # فيي أوصل؟ / Feyye Ousal?
 
-Toro2 ma2tou3a b Lebnen 3al map. Flutter + LBCI RSS + reports men l nes.
+Toro2 ma2tou3a b Lebnen 3al map. Flutter + Telegram bot (Bint Jbeil) + reports men l nes.
 
-    LBCI RSS -> backend (GitHub Actions) -> closures.json (branch "data") -> app
+    Telegram -> backend (GitHub Actions) -> closures.json (branch "data") -> app
     Users    -> Supabase ------------------------------------------------> app
 
 ## Tashghil
@@ -20,6 +20,15 @@ Toro2 ma2tou3a b Lebnen 3al map. Flutter + LBCI RSS + reports men l nes.
 ## Tajribe bala server
 Ekbos ayounet l mokhtabar 3a ras l app. L reports byeb2o 3a telephonak bas.
 Actions > **Screenshot test** bi jarreb l APK 3a emulator w bi khazzen sowar.
+
+## Telegram bot
+1. B Telegram, eftah **@BotFather** > `/newbot`, w khod l token.
+2. GitHub > Settings > Secrets and variables > Actions > **New repository secret**: `TELEGRAM_BOT_TOKEN`. Ma t7otto bel code wala b chat.
+3. Lal tajribe: e3mol channel **public** taba3ak, zid l bot admin, w 7ott username-a b **Variables**: `TEST_CHANNEL`.
+4. Admin @bintjbeilnews yzid l bot admin 3al channel (bala wala ezen).
+5. Actions > Fetch news > **Enable workflow**.
+
+L bot bye2bal posts men hal channels bas. L filter (`backend/src/extract.js`) bi khalli akhbar 2ate3/fate7 l toro2 w bi sheel l be2e.
 
 ## Zyedet TMC
 Ektob `backend/src/sources/tmc.js` bi nafs shakl `lbci.js`, w zido b `sources/index.js`. L app ma bta7tej update.

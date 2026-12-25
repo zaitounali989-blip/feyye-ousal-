@@ -16,6 +16,9 @@ const _red = Color(0xFFC62828);
 const _orange = Color(0xFFE65100);
 const _green = Color(0xFF2E7D32);
 
+TextDirection _direction(String s) =>
+    RegExp(r'[\u0600-\u06FF]').hasMatch(s) ? TextDirection.rtl : TextDirection.ltr;
+
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
 
@@ -265,7 +268,7 @@ class _MapPageState extends State<MapPage> {
         style: theme.titleMedium?.copyWith(color: p.isClosed ? _red : _green),
       ),
       if (p.isArea) const Text('الخبر يذكر المنطقة، لا طريقاً محددة'),
-      Directionality(textDirection: TextDirection.ltr, child: Text(p.title)),
+      Text(p.title, textDirection: _direction(p.title)),
       Text('نُشر ${timeAgo(p.publishedAt)}. الموقع على الخريطة تقريبي.'),
       FilledButton(onPressed: () => _open(p.url), child: Text('الخبر على ${p.source}')),
     ]);
@@ -399,7 +402,7 @@ class _MapPageState extends State<MapPage> {
                   child: ListTile(
                     leading: const Icon(Icons.campaign, color: _red),
                     title: Text(a.title,
-                        textDirection: TextDirection.ltr,
+                        textDirection: _direction(a.title),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis),
                     subtitle: Text('${a.source}، ${timeAgo(a.publishedAt, now)}. المواقع في الخبر'),
