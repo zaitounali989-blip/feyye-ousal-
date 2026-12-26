@@ -5,7 +5,7 @@ jobs:
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { v: [old, new] } }
+    strategy: { fail-fast: false, matrix: { v: [old] } }
     steps:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -13,10 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          if [ ${{ matrix.v }} = old ]; then gh release download latest -p feyye-ousal.apk; mv feyye-ousal.apk app-release.apk
-          else gh run download $(cat .github/run.txt) -n apk; fi; ls -la *.apk
+          if [ ${{ matrix.v }} = old ]; then gh run download 51999903112 -n apk
+          else gh run download 52007690902 -n apk; fi; ls -la *.apk
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: false, script: bash .github/streets.sh }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/try.sh }
       - if: always()
         run: |
           mkdir -p shots; cd shots && git init -q -b geo-${{ matrix.v }} && git add -A && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm shots
