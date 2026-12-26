@@ -21,6 +21,6 @@ for i in 1 2 3; do adb shell input swipe 540 700 540 1500 400; sleep 1; done; sl
 tap 'هذا عملي'; sleep 9; s 3-route
 tap 'بلّغ عن'; sleep 4; s 4-report
 tap 'احتجاج'; tap 'بلّغ'; sleep 5
-for i in 1 2; do tap 'طريق مقطوعة: احتجاج'; sleep 2; tap 'ما زالت'; done; sleep 4; s 5-blocked
+for i in 1 2; do tap 'تجربة، '; sleep 2; tap 'ما زالت'; done; sleep 4; s 5-blocked
 adb shell input swipe 540 1900 540 900 300; sleep 3; s 6-list
 P=$(adb shell pidof com.feyyeousal.feyye_ousal); adb logcat -d --pid=$P | grep -E "flutter|Mbgl|FATAL" | tail -60 > shots/log.txt

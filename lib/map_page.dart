@@ -265,7 +265,7 @@ class _MapPageState extends State<MapPage> {
           hit: hit,
           sure: r.isConfirmed,
           name: 'طريق مقطوعة: ${reasons[r.reason] ?? ''}',
-          when: '${_confirmations(r)}، ${timeAgo(r.lastAt)}',
+          when: '${r.isTest ? 'تجربة، ' : ''}${_confirmations(r)}، ${timeAgo(r.lastAt)}',
           item: r,
           open: () => _showReport(r)
         ));
@@ -546,6 +546,11 @@ class _MapPageState extends State<MapPage> {
         _draw();
         return;
       }
+      // B wad3 l tajribe ma byetla3 shi 3al server.
+      if (_testMode) {
+        _say('هذا تبليغ حقيقي. أوقف وضع التجربة لتؤكده');
+        return;
+      }
       _send(() => Api.vote(r.id, closed: closed), 'شكراً على التأكيد');
     }
 
@@ -706,7 +711,6 @@ class _MapPageState extends State<MapPage> {
           subtitle: '${b.hit == Hit.onRoute ? 'على طريقك' : 'قرب طريقك'}، ${b.when}',
           onTap: b.open,
         ),
-      const Divider(height: 17, color: Sign.line, indent: 20, endIndent: 20),
     ]);
   }
 
