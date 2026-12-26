@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>فيي أوصل؟ الطرقات المقطوعة في لبنان</title>
+  <meta name="description" content="الطرقات المقطوعة في لبنان على الخريطة، وطريق بديلة إذا كانت طريقك مقطوعة.">
+  <meta property="og:title" content="فيي أوصل؟">
+  <meta property="og:description" content="الطرقات المقطوعة في لبنان على الخريطة، وطريق بديلة إذا كانت طريقك مقطوعة.">
+  <meta name="theme-color" content="#0B4EA2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="فيي أوصل؟">
+  <link rel="apple-touch-icon" href="icons/apple.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <script src="https://unpkg.com/maplibre-gl@^5.24.0/dist/maplibre-gl.js"></script>
+  <link href="https://unpkg.com/maplibre-gl@^5.24.0/dist/maplibre-gl.css" rel="stylesheet">
+  <style>
+    body { margin: 0; background: #F1F3F1; color: #1A2430; font-family: system-ui, sans-serif; }
+    #wait { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; font-size: 18px; }
+    #wait img { width: 88px; margin: 0 auto 16px; }
+    @media (prefers-color-scheme: dark) { body { background: #151C23; color: #EDF1F4; } }
+  </style>
+</head>
+<body>
+  <div id="wait"><img src="icons/192.png" alt="">جارٍ فتح الخريطة</div>
+  <script>addEventListener('flutter-first-frame', () => document.getElementById('wait').remove());</script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

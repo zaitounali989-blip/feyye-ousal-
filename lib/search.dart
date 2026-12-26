@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'net.dart';
 import 'settings.dart';
 import 'theme.dart';
 import 'trip.dart';
@@ -26,9 +27,7 @@ Future<List<Place>> searchPlaces(String text) async {
     'lon': '35.52',
     if (settings.lang != AppLang.ar) 'lang': 'en',
   });
-  final res = await http.get(uri, headers: {
-    'User-Agent': 'FeyyeOusal/0.6 (com.feyyeousal.feyye_ousal)',
-  }).timeout(const Duration(seconds: 12));
+  final res = await http.get(uri, headers: agent).timeout(const Duration(seconds: 12));
   if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}');
   return parsePlaces(utf8.decode(res.bodyBytes));
 }

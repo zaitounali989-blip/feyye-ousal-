@@ -1,0 +1,26 @@
+"""Bi jarreb l site b Chrome w bi sawwer. Ma byeb3at wala report."""
+import sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+with sync_playwright() as p:
+    b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+    log = open('shots/log.txt', 'w')
+    for name, w, h, ratio in [('phone', 390, 844, 2), ('wide', 1280, 800, 1)]:
+        c = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=ratio, has_touch=name == 'phone',
+                          geolocation={'latitude': 33.848, 'longitude': 35.4935}, permissions=['geolocation'])
+        g = c.new_page()
+        g.on('console', lambda m: log.write(f'{name} {m.type}: {m.text}\n'))
+        g.on('pageerror', lambda e: log.write(f'{name} ERROR {e}\n'))
+        g.on('requestfailed', lambda r: log.write(f'{name} FAILED {r.url[:150]} {r.failure}\n'))
+        g.on('response', lambda r: r.status >= 400 and log.write(f'{name} {r.status} {r.url[:150]}\n'))
+        shot = lambda n: g.screenshot(path=f'shots/{name}-{n}.png')
+        g.goto(url); g.wait_for_timeout(25000); shot('1-start')
+        # Bi lawha b ras l lawha: x men l yamin (3arabe).
+        x = w - 160
+        g.mouse.click(x, 206); g.wait_for_timeout(5000); shot('2-pick')
+        g.mouse.click(x, 36); g.wait_for_timeout(1500)
+        g.keyboard.type('Khalde', delay=60); g.wait_for_timeout(6000); shot('3-search')
+        g.mouse.click(x, 100); g.wait_for_timeout(6000); shot('4-found')
+        g.mouse.click(x, h - 118); g.wait_for_timeout(18000); shot('5-routes')
+        c.close()
+    log.close(); b.close()

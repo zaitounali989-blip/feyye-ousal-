@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
@@ -366,17 +367,21 @@ class _MapPageState extends State<MapPage> {
 
   void _showRoute(Trip trip) => _fit(trip.route, bottom: .32);
 
+  /// Computer aw tablet: l lawha 3a janab, w l map 7adda.
+  bool get _wide => MediaQuery.sizeOf(context).width >= 760;
+
   void _fit(List<List<double>> route, {required double bottom}) {
+    final wide = _wide, rtl = Directionality.of(context) == TextDirection.rtl;
     final lats = [for (final p in route) p[0]], lngs = [for (final p in route) p[1]];
     final height = MediaQuery.sizeOf(context).height;
     _map?.animateCamera(CameraUpdate.newLatLngBounds(
         LatLngBounds(
             southwest: LatLng(lats.reduce(min), lngs.reduce(min)),
             northeast: LatLng(lats.reduce(max), lngs.reduce(max))),
-        left: 40,
-        right: 40,
-        top: height * .27,
-        bottom: height * bottom));
+        left: wide && !rtl ? 520 : 40,
+        right: wide && rtl ? 520 : 40,
+        top: wide ? 60 : height * .34,
+        bottom: wide ? 60 : height * bottom));
   }
 
   Future<void> _otherRoute() async {
@@ -532,7 +537,8 @@ class _MapPageState extends State<MapPage> {
     try {
       final p = await map.toScreenLocation(at);
       if (!mounted) return (at, const <List<List<double>>>[]);
-      final side = 56 * MediaQuery.devicePixelRatioOf(context);
+      // L browser bye7seb bel CSS pixels.
+      final side = 56 * (kIsWeb ? 1.0 : MediaQuery.devicePixelRatioOf(context));
       final found = await map.queryRenderedFeaturesInRect(
           Rect.fromCenter(center: Offset(p.x.toDouble(), p.y.toDouble()), width: side, height: side),
           _roadLayers,
@@ -653,12 +659,14 @@ class _MapPageState extends State<MapPage> {
     if (map == null || !_styleReady || !mounted) return;
     _shownPoints = _points;
     _shownReports = [..._reports, ..._tests];
+    // 3al web, l soura btotla3 b 7ajma l kemil iza ma sagharneha.
+    final iconSize = kIsWeb ? 1 / MediaQuery.devicePixelRatioOf(context) : 1.0;
     final symbols = <SymbolOptions>[];
     final data = <Map<String, dynamic>>[];
     final casings = <LineOptions>[];
     final lines = <LineOptions>[];
     void add(double lat, double lng, Mark mark, RoadLines road, String kind, int index) {
-      symbols.add(SymbolOptions(geometry: LatLng(lat, lng), iconImage: mark.name));
+      symbols.add(SymbolOptions(geometry: LatLng(lat, lng), iconImage: mark.name, iconSize: iconSize));
       data.add({'kind': kind, 'index': index});
       if (mark == Mark.open) return;
       for (final line in road) {
@@ -702,18 +710,18 @@ class _MapPageState extends State<MapPage> {
     ];
     if (dirs != null) {
       for (final (spot, icon) in [(dirs.from, 'from'), (dirs.to, 'to')]) {
-        symbols.add(SymbolOptions(geometry: LatLng(spot.lat, spot.lng), iconImage: icon));
+        symbols.add(SymbolOptions(geometry: LatLng(spot.lat, spot.lng), iconImage: icon, iconSize: iconSize));
         data.add({'kind': icon});
       }
     }
     if (trip != null) {
       for (final (spot, icon) in [(trip.home, 'home'), (trip.work, 'work')]) {
-        symbols.add(SymbolOptions(geometry: LatLng(spot.lat, spot.lng), iconImage: icon));
+        symbols.add(SymbolOptions(geometry: LatLng(spot.lat, spot.lng), iconImage: icon, iconSize: iconSize));
         data.add({'kind': icon});
       }
     }
     if (_me case final me?) {
-      symbols.add(SymbolOptions(geometry: LatLng(me.lat, me.lng), iconImage: 'me'));
+      symbols.add(SymbolOptions(geometry: LatLng(me.lat, me.lng), iconImage: 'me', iconSize: iconSize));
       data.add({'kind': 'me'});
     }
     await map.clearLines();
@@ -747,26 +755,28 @@ class _MapPageState extends State<MapPage> {
         isScrollControlled: true,
         backgroundColor: Sign.surface,
         barrierColor: Colors.black26,
-        builder: (_) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                Row(spacing: 14, children: [
-                  CustomPaint(size: Size.square(48), painter: MarkPainter(mark)),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title,
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
-                      Text(state, style: TextStyle(fontSize: 15, color: Sign.muted)),
-                    ]),
-                  ),
-                ]),
-                ...children,
-              ],
+        builder: (_) => PointerInterceptor(
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  Row(spacing: 14, children: [
+                    CustomPaint(size: Size.square(48), painter: MarkPainter(mark)),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(title,
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
+                        Text(state, style: TextStyle(fontSize: 15, color: Sign.muted)),
+                      ]),
+                    ),
+                  ]),
+                  ...children,
+                ],
+              ),
             ),
           ),
         ),
@@ -932,7 +942,7 @@ class _MapPageState extends State<MapPage> {
         isScrollControlled: true,
         builder: (sheet) => ListenableBuilder(
           listenable: settings,
-          builder: (_, _) => ColoredBox(
+          builder: (_, _) => PointerInterceptor(child: ColoredBox(
             color: Sign.surface,
             child: SafeArea(
               child: Padding(
@@ -992,7 +1002,7 @@ class _MapPageState extends State<MapPage> {
                 ),
               ),
             ),
-          ),
+          )),
         ),
       );
 
@@ -1274,6 +1284,10 @@ class _MapPageState extends State<MapPage> {
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
     final style = _style;
+    final wide = _wide, rtl = Directionality.of(context) == TextDirection.rtl;
+    Widget side(AlignmentGeometry at, Widget child) => wide
+        ? Align(alignment: at, child: SizedBox(width: 464, child: child))
+        : child;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
       child: PopScope(
@@ -1330,10 +1344,10 @@ class _MapPageState extends State<MapPage> {
                   ),
                 ),
               ),
-            SafeArea(
+            side(AlignmentDirectional.topStart, SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+                child: PointerInterceptor(child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
                   if (!_picking) _verdict(),
                   if (!_picking) _whereBar(),
                   if (_picking && _pick != _Picking.report)
@@ -1359,15 +1373,16 @@ class _MapPageState extends State<MapPage> {
                       child: Text(tr('وضع التجربة: التبليغات على هاتفك فقط', 'Test mode: reports stay on your phone', 'Mode test : signalements sur votre téléphone seulement'),
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Sign.ink)),
                     ),
-                ]),
+                ])),
               ),
-            ),
+            )),
             if (MediaQuery.viewInsetsOf(context).bottom == 0)
               Positioned(
                 // Shmel dayman: zerr ma3loumet l map 3al yamin.
-                left: 12,
-                bottom: height * (_picking ? .36 : .26),
-                child: FloatingActionButton.small(
+                left: wide && !rtl ? null : 12,
+                right: wide && !rtl ? 12 : null,
+                bottom: wide ? 48 : height * (_picking ? .36 : .26),
+                child: PointerInterceptor(child: FloatingActionButton.small(
                   tooltip: tr('موقعي', 'My location', 'Ma position'),
                   backgroundColor: Sign.surface,
                   foregroundColor: Sign.accent,
@@ -1376,14 +1391,14 @@ class _MapPageState extends State<MapPage> {
                       ? SizedBox.square(
                           dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
                       : Icon(Icons.my_location),
-                ),
+                )),
               ),
             if (_picking && MediaQuery.viewInsetsOf(context).bottom > 0)
               SizedBox.shrink()
             else if (_picking)
               Align(
-                alignment: Alignment.bottomCenter,
-                child: switch (_pick) {
+                alignment: wide ? AlignmentDirectional.bottomStart : Alignment.bottomCenter,
+                child: SizedBox(width: wide ? 464 : null, child: PointerInterceptor(child: switch (_pick) {
                   _Picking.report => ReportPanel(
                       onCancel: () => setState(() => _pick = _Picking.none), onSend: _submit),
                   _Picking.to || _Picking.from => EndPanel(
@@ -1396,24 +1411,24 @@ class _MapPageState extends State<MapPage> {
                       busy: _planning,
                       onCancel: () => setState(() => _pick = _Picking.none),
                       onPlace: _placeSpot),
-                },
+                })),
               )
             else
-              DraggableScrollableSheet(
+              side(AlignmentDirectional.bottomStart, DraggableScrollableSheet(
                 controller: _panel,
                 initialChildSize: .24,
                 minChildSize: .15,
                 maxChildSize: .72,
                 snap: true,
                 snapSizes: [.24, .42],
-                builder: (_, scroll) => Material(
+                builder: (_, scroll) => PointerInterceptor(child: Material(
                   elevation: 12,
                   color: Sign.surface,
                   clipBehavior: Clip.antiAlias,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                   child: _list(scroll),
-                ),
-              ),
+                )),
+              )),
           ]),
         ),
       ),

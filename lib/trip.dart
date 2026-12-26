@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'net.dart';
 
 typedef Spot = ({double lat, double lng});
 
@@ -86,7 +87,7 @@ class Trip {
     final res = await http.get(
       Uri.parse('https://routing.openstreetmap.de/routed-car/route/v1/driving/'
           '${at(home)};${at(work)}?overview=full&geometries=geojson&alternatives=true'),
-      headers: {'User-Agent': 'FeyyeOusal/0.5 (com.feyyeousal.feyye_ousal)'},
+      headers: agent,
     ).timeout(const Duration(seconds: 20));
     if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}');
     final routes = parseRoutes(res.body);
