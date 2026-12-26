@@ -1,4 +1,5 @@
 mkdir -p shots
+adb shell settings put global hide_error_dialogs 1
 adb install app.apk
 adb logcat -c
 adb shell monkey -p com.feyyeousal.feyye_ousal -c android.intent.category.LAUNCHER 1
@@ -12,9 +13,12 @@ for n in re.findall(r'<node [^>]*>',open('u.xml',encoding='utf8').read()):
         a,b,c,d=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()); print((a+c)//2,(b+d)//2); break
 P
   echo "tap $1 -> $(cat xy)"; adb shell input tap $(cat xy); sleep 3; }
-sleep 40; s 1-start
+sleep 40
+adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q 'responding' && tap 'Wait'
+s 1-start
 # Wad3 l tajribe awwal: l test ma lezem yeb3at report 7a2i2e.
 tap 'وضع التجربة'
+adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q 'هاتفك فقط' || { echo 'test mode is off, stopping'; exit 0; }
 tap 'حدّد بيتك'; sleep 3
 adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; s 2-search
 adb shell input tap 540 340; sleep 6; s 2b-home
