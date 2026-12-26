@@ -1363,8 +1363,9 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
             if (MediaQuery.viewInsetsOf(context).bottom == 0)
-              PositionedDirectional(
-                end: 12,
+              Positioned(
+                // Shmel dayman: zerr ma3loumet l map 3al yamin.
+                left: 12,
                 bottom: height * (_picking ? .36 : .26),
                 child: FloatingActionButton.small(
                   tooltip: tr('موقعي', 'My location', 'Ma position'),
