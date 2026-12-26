@@ -13,10 +13,16 @@ const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct
 
 // "3ala l dawle fat7 l tari2", "Bassil: ...": talab aw ra2y, mesh khabar enno l tari2 fat7et.
 const DEMAND = /(?<!\p{L})(افتحوا|يجب|ضرور[هة]|مطلوب|المطلوب|المطالب[هة]|مطالب(?:ا|ين)?|يطالب|طالب|طالبت|نطالب|ينتظر|تنتظر|بانتظار|يعمل على|تعمل على|يعملون على|العمل على|على (?:الدول[هة]|الجيش|الحكوم[هة]|القوى|الاجهز[هة]|الوزير|السلط[هة]))(?!\p{L})/u;
-const AUTHORITY = /التحكم|الجيش|قوى الامن|قوي الامن|الامن الداخلي|لبنان ?24|مراسل|الوكال[هة]|الدفاع المدني|بلدي[هة]|وزار[هة]|الاشغال|بالفيديو|بالصور|عاجل|army|traffic|isf|nna|tmc|breaking/;
+const AUTHORITY = /التحكم|الجديد|القنا[هة]|lbci|mtv|الجيش|قوى الامن|قوي الامن|الامن الداخلي|لبنان ?24|مراسل|الوكال[هة]|الدفاع المدني|بلدي[هة]|وزار[هة]|الاشغال|بالفيديو|بالصور|عاجل|army|traffic|isf|nna|tmc|breaking/;
 const quoted = (title) => { const m = normalize(title).match(/^([^:]{2,70}):/); return Boolean(m) && !AUTHORITY.test(m[1]); };
 // "Ba3d 2ate3 tari2 l matar...": l khabar 3an shi tene. Bi2akked enno ba3da ma2tou3a, bas ma byefta7 2ate3 jdid.
 const ASIDE = /(?<!\p{L})(?:بعد|اثر|عقب|جراء|بسبب|نتيج[هة]|وسط|رغم|في ظل|تحت وطا[هة]|عن|(?:ردا|تعليقا|احتجاجا) على|حول|ضد|خلال|اثناء|يهاجم|هاجم|يبرر|يدافع عن) (?:ال)?(?:قطع|اقفال|اغلاق)(?!\p{L})[^،,]*|(?:ال)?(?:قطع|اقفال|اغلاق) المتكرر[^،,]*/gu;
+
+// "La ettifa2 3ala fat7 l tari2", "fashal ... fat7": khabar enna ba3da ma2tou3a.
+const VERB = '(?:اعاد[هة] )?(?:فتح|تفتح|يفتح|فتحت)(?!\\p{L})';
+const STAY = new RegExp(`(?<!\\p{L})[وف]?(?:(?:لا|دون|بدون|عدم|من غير|بلا|من دون) (?:اي )?(?:اتفاق|توافق|التوصل|قرار|نيه|نية|بوادر|حل)?|لم|لن|فشل|فشلت|تعثر|تعذر|رفض|يرفض|يرفضون|رفضوا) ?(?:[^.،,]{0,30}?(?:على|ل|في|ب|الى) ?)?(?:ال)?${VERB}`, 'u');
+// Ettifa2, mofawadat, masa3e: 7ake 3an l fate7, l tari2 ba3da ma fat7et.
+const TALKS = new RegExp(`(?<!\\p{L})(?:و|ال|وال)?(?:اتفاق|توافق|اتفقوا|مفاوضات|تفاوض|اتصالات|مساع|مساعي|مساعٍ|جهود|محاولات|وساط[هة]|قرار|اجتماع|خط[هة]|وعد|وعود|تعهد|شروط|شرط|مقابل|مهل[هة]|حتى|الى حين|لحين|ريثما)(?!\\p{L})[^.،,]{0,40}?(?<!\\p{L})(?:ال|ل|ب)?${VERB}`, 'u');
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}\\p{N}])';
@@ -64,13 +70,16 @@ export function extract(post) {
     const open = OPEN.test(c);
     const closed = CLOSED.test(c);
     let status = null;
-    if (!NOT_FACT.test(c)) {
+    // Lezem yenshaf abel "open": "la ettifa2 3ala fat7 l tari2" fiya "fat7 l tari2".
+    const stay = STAY.test(c) && !/نفى|نفت|ينفي|تنفي|[?؟]/.test(c);
+    if (stay) status = opinion ? null : 'closed';
+    else if (!NOT_FACT.test(c)) {
       // "reopened ... blocked earlier" = fat7et. Ghayr hek, l tnen sawa mesh wade7.
       if (open && closed) status = /\b(reopened|cleared)\b|(اعاد[هة]|اعيد|يعيد|تم|اعاد الجيش) فتح|فتح (?:ال)?(?:طريق|طرق|سير|اوتو?ستراد|جسر)|فتحت/.test(c) ? 'open' : null;
       else if (open) status = 'open';
       else if (closed) status = 'closed';
     }
-    if (status === 'open' && (opinion || DEMAND.test(c))) status = null;
+    if (status === 'open' && (opinion || DEMAND.test(c) || TALKS.test(c))) status = null;
     const found = findPlaces(c);
     if (c.startsWith('•') && !status && !open && !closed) {
       if (list && !NOT_FACT.test(c)) for (const place of found) hits.set(place.id, { place, status: list });
@@ -79,7 +88,7 @@ export function extract(post) {
     if (!c.startsWith('•')) list = /:$/.test(c) ? status : null;
     if (status && (ROAD.test(c) || /\bblock/.test(c))) {
       if (status === 'closed' && ROAD.test(c) && !opinion) general = true;
-      for (const place of found) hits.set(place.id, { place, status });
+      for (const place of found) hits.set(place.id, { place, status, ...(stay && { stay }) });
       inherited = status;
     } else if (inherited && !open && !closed && found.length && /\b(include|including|namely|these are)\b/.test(c) && !NOT_FACT.test(c)) {
       for (const place of found) hits.set(place.id, { place, status: inherited });

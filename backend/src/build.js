@@ -36,11 +36,11 @@ export function build(batches, previous, now = new Date()) {
       const at = new Date(Math.min(post.publishedAt, now));
       const { hits, general, still } = extract(post);
       const base = { source, title: post.title, url: post.url, publishedAt: at.toISOString() };
-      for (const { place, status } of hits) {
+      for (const { place, status, stay } of hits) {
         const old = points.get(place.id);
         if (old && old.publishedAt > base.publishedAt) continue;
         if (status === 'closed' && old?.status === 'open' && old.source !== source
-          && at - new Date(old.publishedAt) < LATE && !AGAIN.test(normalize(post.title))) continue;
+          && at - new Date(old.publishedAt) < LATE && !stay && !AGAIN.test(normalize(post.title))) continue;
         points.set(place.id, {
           id: place.id, name: place.ar, lat: roads[place.id]?.center[0] ?? place.lat, lng: roads[place.id]?.center[1] ?? place.lng,
           ...(status === 'closed' && roads[place.id] ? { road: roads[place.id].lines } : {}), area: place.area, status, ...base,

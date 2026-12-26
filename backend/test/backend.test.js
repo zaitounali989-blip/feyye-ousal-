@@ -220,3 +220,28 @@ test('right after a reopening, another site has to say "again" to close it', () 
   assert.deepEqual(after('إعادة قطع الطريق عند مثلث خلدة', 10), ['closed']);
   assert.deepEqual(after('محتجون يقطعون الطريق عند مثلث خلدة', 40), ['closed']);
 });
+
+for (const [t, want] of [
+  ['لا اتفاق على فتح طريق المطار', 'closed'],
+  ['الجديد: لا اتفاق على فتح طريق المطار', 'closed'],
+  ['لا اتفاق حتى الآن على إعادة فتح طريق المطار', 'closed'],
+  ['فشل المفاوضات لفتح طريق المطار', 'closed'],
+  ['لم يفتح طريق المطار بعد', 'closed'],
+  ['عدم التوصل إلى اتفاق على فتح طريق المطار', 'closed'],
+  ['المحتجون يرفضون فتح طريق المطار', 'closed'],
+  ['اتفاق على فتح طريق المطار', null],
+  ['مفاوضات لفتح طريق المطار', null],
+  ['اتصالات لإعادة فتح طريق المطار', null],
+  ['هل فشل فتح طريق المطار؟', null],
+  ['إعادة فتح طريق المطار', 'open'],
+  ['الجيش أعاد فتح طريق المطار بعد اتفاق مع المحتجين', 'open'],
+  ['فتح طريق المطار بالاتجاهين', 'open'],
+  ['تم فتح طريق المطار بعد مفاوضات', 'open'],
+]) test(`talks about opening: ${t}`, () => assert.equal(run(t)['airport-road'] ?? null, want));
+
+test('"no agreement to open" beats a reopening from a moment ago', () => {
+  const t0 = new Date('2026-12-26T22:00:00Z');
+  const p = (title, m) => ({ title, text: '', url: `https://x/${m}`, publishedAt: new Date(+t0 + m * 60e3) });
+  const r = build([{ source: 'a', posts: [p('فتح طريق المطار', 0)] }, { source: 'b', posts: [p('لا اتفاق على فتح طريق المطار', 5)] }], null, new Date(+t0 + 6 * 60e3));
+  assert.deepEqual(r.points.map((x) => x.status), ['closed']);
+});
