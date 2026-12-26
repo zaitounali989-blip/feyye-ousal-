@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'dart:convert';
 
+import 'package:feyye_ousal/alerts.dart';
 import 'package:feyye_ousal/directions.dart';
 import 'package:feyye_ousal/intro.dart';
 import 'package:feyye_ousal/net.dart';
@@ -250,5 +251,30 @@ void main() {
     expect(find.text('حدّد بيتك وعملك'), findsOneWidget);
     await tester.tap(find.text('تخطّي'));
     expect(settings.introDone, isTrue);
+  });
+
+  group('alerts', () {
+    final trip = Trip(home: (lat: 33.80, lng: 35.50), work: (lat: 33.90, lng: 35.50), routes: [
+      [[33.80, 35.50], [33.90, 35.50]],
+    ]);
+    Map<String, dynamic> at(String id, double lng, {String status = 'closed', bool area = false}) => {
+          ...point(DateTime.now().add(const Duration(hours: 2))),
+          'id': id, 'lat': 33.85, 'lng': lng, 'status': status, 'area': area,
+        };
+    test('only sure closures on the route itself', () {
+      final news = NewsData.fromJson({
+        'points': [at('on', 35.50), at('near', 35.504), at('far', 35.60), at('open', 35.50, status: 'open'), at('town', 35.50, area: true)],
+      });
+      final reports = [
+        UserReport.fromJson({'id': 1, 'lat': 33.85, 'lng': 35.50, 'reason': 'protest', 'confirmations': 1, 'last_at': now.toIso8601String()}),
+        UserReport.fromJson({'id': 2, 'lat': 33.85, 'lng': 35.50, 'reason': 'protest', 'confirmations': 3, 'last_at': now.toIso8601String()}),
+      ];
+      expect(Alerts.find(trip, news, reports).map((c) => c.key), ['non', 'r2']);
+    });
+    test('quiet at night', () {
+      expect(Alerts.quiet(DateTime(2026, 1, 1, 4, 59)), isTrue);
+      expect(Alerts.quiet(DateTime(2026, 1, 1, 5)), isFalse);
+      expect(Alerts.quiet(DateTime(2026, 1, 1, 23)), isTrue);
+    });
   });
 }
