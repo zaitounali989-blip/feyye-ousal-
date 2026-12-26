@@ -13,7 +13,7 @@ const ROADS = {
   ouzai: /^A510$/, 'dahr-baidar': /^A30$/, chtaura: /^A30$/, taalabaya: /^A4$/, jalala: /^A4$/, masnaa: /^A30$/,
 };
 // L tari2 l kbire l a2rab mesh hiye l ma2souda (metel Gemmayzeh w Charles Helou): 3aleme bala khat.
-const NO_LINE = new Set(['aisha-bakkar', 'achrafieh-bridge', 'karm-zeitoun', 'verdun', 'gemmayzeh', 'saifi']);
+const NO_LINE = new Set(['aisha-bakkar', 'achrafieh-bridge', 'karm-zeitoun', 'verdun', 'gemmayzeh', 'saifi', 'basta', 'noueiri', 'ras-nabaa', 'zokak-blat', 'jnah', 'haret-hreik', 'laylaki', 'sodeco', 'unesco', 'furn-chebbak']);
 const REACH = 1300;
 const RADIUS = 450; // metr men kel jehe
 const RANK = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, minor: 1 };

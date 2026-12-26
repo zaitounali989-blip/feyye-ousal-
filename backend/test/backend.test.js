@@ -78,7 +78,7 @@ test('parses the LBCI RSS layout and drops non-Lebanon news', () => {
 });
 
 for (const [text, want] of [
-  ['قطع طريق عام بلدة كفرشلان - الضنية بعد إشكال', { general: true }],
+  ['قطع طريق عام بلدة كفرشلان - الضنية بعد إشكال', { general: false, dinnieh: 'closed' }],
   ['محتجون يقطعون الطريق عند خلدة بالإطارات', { general: false, khalde: 'closed' }],
   ['وقد قطع محتجون أوتوستراد الناعمة', { general: false, naameh: 'closed' }],
   ['طريق ضهر البيدر مقطوعة بسبب الثلوج', { general: false, 'dahr-baidar': 'closed' }],
@@ -154,7 +154,7 @@ for (const [text, want] of [
 
 test('opinions and look-alike names from the archive', () => {
   assert.deepEqual(run('إقفال طريق المطار "خط أحمر" و"القليعات" ليس بديلاً له'), { general: false });
-  assert.deepEqual(run('إعادة فتح اوتوستراد زحلة- الكرك عند نقطة الحمرا بلازا باتجاه الفرزل- رياق'), { general: false, riyaq: 'open' });
+  assert.deepEqual(run('إعادة فتح اوتوستراد زحلة- الكرك عند نقطة الحمرا بلازا باتجاه الفرزل- رياق'), { general: false, 'karak-zahle': 'open', riyaq: 'open' });
   assert.equal(run('طريق المطار قُطعت.. تحركات مستمرّة')['airport-road'], 'closed');
   assert.equal(run('مُحتجون يقطعون الطريق عند مثلث خلدة').khalde, 'closed');
 });
@@ -179,6 +179,15 @@ for (const [t, want] of [
   ['بالصّورة: طريق المطار لا يزال مقطوعًا!', { general: false, 'airport-road': 'closed' }],
   ['قطع الطريق بالاتجاهين عند جسر جلالا بالإطارات المشتعلة', { general: false, jalala: 'closed' }],
   ['التحكم المروري: قطع السير على اوتوستراد المتن السريع من قبل بعض المحتجين', { general: false, 'metn-express': 'closed' }],
+  ['قطع طريق الكرك - المعلقة عند تقاطع محطة سلهب', { general: false, 'karak-zahle': 'closed' }],
+  ['قطع الطريق من قبل العرب على مفرق عرمون بالاطارات المشتعلة', { general: false, aramoun: 'closed' }],
+  ['محتجون يقطعون طريق زحلة - الكرك أمام محطة سلهب بالاطارات المشتعلة', { general: false, 'karak-zahle': 'closed' }],
+  ['الوكالة الوطنية: محتجون يقطعون طريق الفنار بالقرب من مدرسة الكرمليت', { general: false, fanar: 'closed' }],
+  ['قطع طريق الاشرفية- كرم الزيتون', { general: false, 'karm-zeitoun': 'closed' }],
+  ['مناصرو حزب الله يعاودون حرق الإطارات في الطيونة بعد استقدام الجيش اللبناني آلية لفتح الطرقات', { general: false }],
+  ['الجيش اللبناني يعمل على اعادة فتح طريق الكرك زحلة بعد مغادرة المحتجين', { general: false }],
+  ['طريق عيناتا - الأرز مقطوعة بسبب تراكم الثلوج', { general: false, 'ainata-arz': 'closed' }],
+  ['إقفال طريق الكرك - الطفيلة في الأردن بسبب الثلوج', { general: true }],
 ]) test(`today: ${t}`, () => assert.deepEqual(run(t), want));
 
 test('a passing mention keeps a closure alive, but never starts one or beats a reopening', () => {
