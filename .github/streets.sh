@@ -12,5 +12,6 @@ adb shell input tap 700 220; sleep 5; adb shell input tap 540 210; sleep 3; adb 
 adb shell input tap 540 340; sleep 25; s 3-found
 adb shell input swipe 300 700 900 900 400; sleep 12; s 4-moved
 adb shell input tap 540 210; sleep 2; adb shell input tap 95 220; sleep 2; adb shell input text iisesolutions; sleep 7; adb shell input tap 540 340; sleep 25; s 5-company
-adb logcat -d | grep -v "CompositionEngine" | grep -iE "mbgl|maplibre|flutter|FATAL|AndroidRuntime" | cut -c1-400 | tail -150 > shots/log.txt
+adb logcat -d | grep -iE 'mbgl|maplibre' | cut -c1-600 > shots/mbgl.txt
+adb shell settings get global animator_duration_scale; adb logcat -d | grep -v "CompositionEngine" | grep -iE "mbgl|maplibre|flutter|FATAL|AndroidRuntime" | cut -c1-400 | tail -150 > shots/log.txt
 exit 0

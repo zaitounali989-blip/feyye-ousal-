@@ -16,7 +16,7 @@ jobs:
           if [ ${{ matrix.v }} = old ]; then gh release download latest -p feyye-ousal.apk; mv feyye-ousal.apk app-release.apk
           else gh run download $(cat .github/run.txt) -n apk; fi; ls -la *.apk
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/streets.sh }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: false, script: bash .github/streets.sh }
       - if: always()
         run: |
           mkdir -p shots; cd shots && git init -q -b geo-${{ matrix.v }} && git add -A && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm shots
