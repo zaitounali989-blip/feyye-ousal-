@@ -29,6 +29,18 @@ with sync_playwright() as p:
         g.mouse.click(x, 92); g.wait_for_timeout(6000); shot('4-found')
         g.mouse.click(x, 222 if name == "wide" else h - 102); g.wait_for_timeout(18000); shot('5-routes')
         c.close()
+    # Jawle 3a kel l features: l molakhas (yom, 7, 30), l e3dedet, l bayt w l shoghol, l sowt.
+    c = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True)
+    g = c.new_page(); g.goto(url); g.wait_for_timeout(15000)
+    g.mouse.click(50, 36); g.wait_for_timeout(15000); t = lambda n: g.screenshot(path=f'shots/tour-{n}.png'); t('1-start')
+    g.mouse.click(90, 95); g.wait_for_timeout(5000); t('2-today')
+    g.mouse.click(195, 90); g.wait_for_timeout(2500); t('3-week')
+    g.mouse.click(70, 90); g.wait_for_timeout(2500); t('4-month')
+    g.go_back() if False else g.mouse.click(362, 28); g.wait_for_timeout(3000)
+    g.mouse.click(37, 36); g.wait_for_timeout(2500); t('5-settings')
+    g.mouse.click(195, 200); g.wait_for_timeout(2000)
+    g.mouse.move(195, 640); g.mouse.down(); g.mouse.move(195, 250, steps=12); g.mouse.up(); g.wait_for_timeout(2500); t('6-sheet')
+    c.close()
     # 3atme, w tafasil awwal 2ate3.
     c = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, color_scheme='dark')
     g = c.new_page(); g.goto(url); g.wait_for_timeout(15000)

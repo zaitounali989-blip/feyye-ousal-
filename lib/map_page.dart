@@ -49,7 +49,7 @@ class MapPage extends StatefulWidget {
 class _MapPageState extends State<MapPage> {
   NewsData? _news;
   bool _failed = false, _offline = false, _fresh = false, _loading = false, _planning = false;
-  Timer? _timer, _retry;
+  Timer? _timer, _retry, _historyRetry;
   AppUpdate? _update;
   bool _alerts = false;
   late final AppLifecycleListener _life;
@@ -185,10 +185,17 @@ class _MapPageState extends State<MapPage> {
 
   Future<void> _loadHistory() async {
     try {
+      if (_history == null) {
+        final saved = await Api.savedHistory();
+        if (mounted && saved != null) setState(() => _history ??= saved);
+      }
       final h = await Api.history(31);
       if (mounted) setState(() => _history = h);
     } catch (e) {
       debugPrint('history: $e');
+      // Iza 3alla2 l ittisal marra, ma mnontor 10 d2aye2.
+      _historyRetry?.cancel();
+      if (mounted) _historyRetry = Timer(const Duration(seconds: 30), _loadHistory);
     }
   }
 
@@ -236,6 +243,7 @@ class _MapPageState extends State<MapPage> {
     _life.dispose();
     _timer?.cancel();
     _retry?.cancel();
+    _historyRetry?.cancel();
     _tts.stop();
     _panel.dispose();
     super.dispose();
@@ -904,6 +912,10 @@ class _MapPageState extends State<MapPage> {
           icon: Icons.work_outline,
           label: work,
           onTap: trip == null ? _startTrip : () => _goSaved(trip.work, work)),
+      MapChip(
+          icon: Icons.today_outlined,
+          label: tr('ملخص اليوم', 'Today', "Aujourd'hui"),
+          onTap: _openHistory),
     ]);
   }
 
@@ -966,21 +978,30 @@ class _MapPageState extends State<MapPage> {
       MaterialPageRoute<void>(
           builder: (_) => HistoryPage(
               load: () async {
-                final h = await Api.history(31);
-                _history = h;
-                return h;
+                try {
+                  final h = await Api.history(31);
+                  _history = h;
+                  return h;
+                } catch (_) {
+                  // Bala internet: ekher nos5a ma7fouza.
+                  final saved = _history ?? await Api.savedHistory();
+                  if (saved != null) return saved;
+                  rethrow;
+                }
               },
               onOpen: _open)));
 
   Widget _summaryTile() {
     final h = _history;
-    if (h == null) return SizedBox.shrink();
     return ListTile(
       contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       leading: Icon(Icons.today_outlined, color: Sign.accent),
       title: Text(tr('ملخص اليوم', 'Today in short', "Résumé d'aujourd'hui"),
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Sign.text)),
-      subtitle: Text(todaySummary(h.today(DateTime.now())),
+      subtitle: Text(
+          h == null
+              ? tr('اليوم، آخر 7 أيام، وآخر 30 يوماً', 'Today, the last 7 days and the last 30 days', "Aujourd'hui, 7 jours et 30 jours")
+              : todaySummary(h.today(DateTime.now())),
           style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
       onTap: _openHistory,
     );
@@ -1051,6 +1072,11 @@ class _MapPageState extends State<MapPage> {
               Text('${distance(now.option.km)}$sep${state(now.blocks)}',
                   style: TextStyle(fontSize: 15, height: 1.5, color: Sign.muted)),
             ]),
+          ),
+          IconButton(
+            tooltip: tr('اسمع الوضع', 'Listen', 'Écouter'),
+            onPressed: _speak,
+            icon: Icon(_speaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
           ),
           IconButton(
             tooltip: tr('احسب من جديد', 'Work out again', 'Recalculer'),
@@ -1299,6 +1325,7 @@ class _MapPageState extends State<MapPage> {
       if (_offline) _offlineTile(),
       if (_dirs case final d?) _directionsTile(d) else _verdict(),
       if (_dirs == null && _trip != null) _tripTile(),
+      if (_dirs == null) _summaryTile(),
       if (_news == null && !_failed)
         const LoadingRows()
       else if (!_offline && route == null && points.isEmpty && alerts.isEmpty)
@@ -1314,7 +1341,7 @@ class _MapPageState extends State<MapPage> {
           subtitle: '${stateOf(p)}$sep${sourceName(p.source)}$sep${timeAgo(p.publishedAt, now)}',
           onTap: () => _goTo(p.lat, p.lng, () => _showPoint(p)),
         ),
-      _summaryTile(),
+      if (_dirs != null) _summaryTile(),
       if (_dirs == null && _trip == null) _tripTile(),
       if (alerts.isNotEmpty)
         Padding(

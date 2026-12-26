@@ -48,8 +48,17 @@ class Api {
     return news == null ? null : NewsData.fromJson(jsonDecode(news) as Map<String, dynamic>);
   }
 
-  static Future<History> history(int days) async => History.fromJson(
-      jsonDecode(await _rpc('get_history', {'p_days': days})) as Map<String, dynamic>);
+  static Future<History> history(int days) async {
+    final body = await _rpc('get_history', {'p_days': days});
+    final history = History.fromJson(jsonDecode(body) as Map<String, dynamic>);
+    _keep('history_cache', body);
+    return history;
+  }
+
+  static Future<History?> savedHistory() async {
+    final body = (await SharedPreferences.getInstance()).getString('history_cache');
+    return body == null ? null : History.fromJson(jsonDecode(body) as Map<String, dynamic>);
+  }
 
   static Future<String> _rpc(String fn, Map<String, dynamic> args) async {
     final res = await http
