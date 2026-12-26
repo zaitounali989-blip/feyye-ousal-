@@ -9,9 +9,11 @@ const ROADS = {
   'old-airport-road': /الإمام الخميني/, cocodi: /الإمام الخميني/, 'ziad-rahbani': /^M51$/, 'airport-road': /^M51$/,
   hamra: /شارع الحمرا/, 'ain-mreisseh': /^A1 RING$/, 'salim-salam': /سليم سل/, 'riad-solh': /رياض الصلح/, cola: /^M51$/,
   'corniche-mazraa': /صائب سلام/, qasqas: /حميد فرنجية/, dora: /^M51$/, 'nahr-el-mot': /^M51$/, 'jal-el-dib': /^M51$/,
-  antelias: /^M51$/, 'nahr-el-kalb': /^M51$/, zouk: /^M51$/, khalde: /^M51$/, naameh: /^M51$/, damour: /^M51$/, jiyeh: /^M51$/,
+  antelias: /^M51$/, 'nahr-el-kalb': /^M51$/, zouk: /^M51$/, khalde: /^(M51|A510)$|بيروت-صيدا|البحر/, naccache: /^M51$/, dbayeh: /^M51$/, 'nahr-ibrahim': /^M51$/, halat: /^M51$/, madfoun: /^M51$/, naameh: /^M51$/, damour: /^M51$/, jiyeh: /^M51$/,
   ouzai: /^A510$/, 'dahr-baidar': /^A30$/, chtaura: /^A30$/, taalabaya: /^A4$/, jalala: /^A4$/, masnaa: /^A30$/,
 };
+// L tari2 l kbire l a2rab mesh hiye l ma2souda (metel Gemmayzeh w Charles Helou): 3aleme bala khat.
+const NO_LINE = new Set(['aisha-bakkar', 'achrafieh-bridge', 'karm-zeitoun', 'verdun', 'gemmayzeh', 'saifi']);
 const REACH = 1300;
 const RADIUS = 450; // metr men kel jehe
 const RANK = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, minor: 1 };
@@ -54,6 +56,7 @@ function mainRoad(place, ways) {
 }
 
 export function pickRoad(place, ways) {
+  if (NO_LINE.has(place.id)) return null;
   const want = ROADS[place.id] ?? mainRoad(place, ways);
   if (!want) return null;
   const c = [place.lat, place.lng];
@@ -110,6 +113,11 @@ if (process.argv[1]?.endsWith('build-roads.js')) {
   }
   console.log(`ROADS from ${tiles.size} tiles: ${ways.length} lines`);
   const out = {};
+  if (process.env.NEAR) for (const p of list.filter((x) => process.env.NEAR.split(',').includes(x.id))) {
+    const seen = new Map();
+    for (const w of ways) { const d = Math.min(...densify(w.geometry.map((g) => [g.lat, g.lon])).map((q) => meters([p.lat, p.lng], q))); const k = `${w.tags.highway}/${w.tags.ref ?? ''}/${w.tags.name ?? ''}`; if (d < 1000 && RANK[w.tags.highway.replace('_link', '')] >= 3 && d < (seen.get(k) ?? 1e9)) seen.set(k, d); }
+    console.log(`NEAR ${p.id}: ${[...seen].sort((a, b) => a[1] - b[1]).slice(0, 9).map(([k, d]) => `${k} ${Math.round(d)}m`).join(' ; ')}`);
+  }
   for (const p of list) {
     const r = pickRoad(p, ways);
     console.log(`ROAD ${p.id} | ${r ? `${r.road} | moved ${r.moved}m | ${r.lines.length} lines` : 'NONE'}`);

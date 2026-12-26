@@ -9,5 +9,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci --prefix backend
-      - run: cd backend && node src/build-roads.js | sed 's/^/M> /'
-      - run: node backend/src/missed.js
+      - run: cd backend && NEAR=khalde,riyaq,ferzol,tarshish,fanar,nahr-ibrahim,ghazieh,sarafand,msayleh,douris,brital,majdal-anjar,hay-sellom,twaite node src/build-roads.js | sed 's/^/M> /'
