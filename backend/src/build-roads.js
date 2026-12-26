@@ -9,7 +9,7 @@ const ROADS = {
   'old-airport-road': /الإمام الخميني/, cocodi: /الإمام الخميني/, 'ziad-rahbani': /^M51$/, 'airport-road': /^M51$/,
   hamra: /شارع الحمرا/, 'ain-mreisseh': /^A1 RING$/, 'salim-salam': /سليم سل/, 'riad-solh': /رياض الصلح/, cola: /^M51$/,
   'corniche-mazraa': /صائب سلام/, qasqas: /حميد فرنجية/, dora: /^M51$/, 'nahr-el-mot': /^M51$/, 'jal-el-dib': /^M51$/,
-  antelias: /^M51$/, 'nahr-el-kalb': /^M51$/, zouk: /^M51$/, khalde: /^A3$/, naameh: /^M51$/, damour: /^M51$/, jiyeh: /^M51$/,
+  antelias: /^M51$/, 'nahr-el-kalb': /^M51$/, zouk: /^M51$/, khalde: /^M51$/, naameh: /^M51$/, damour: /^M51$/, jiyeh: /^M51$/,
   ouzai: /^A510$/, 'dahr-baidar': /^A30$/, chtaura: /^A30$/, taalabaya: /^A4$/, jalala: /^A4$/, masnaa: /^A30$/,
 };
 const REACH = 1300;
@@ -40,15 +40,28 @@ export function simplify(pts, tol = 4) {
   return far <= tol ? [a, b] : [...simplify(pts.slice(0, at + 1), tol).slice(0, -1), ...simplify(pts.slice(at), tol)];
 }
 
+/** Bala esem tari2 m7addad: l tari2 l ra2isiye l a2rab (primary w fo2 abel l secondary). */
+const label = (t) => t.ref || t['name:ar'] || t.name;
+function mainRoad(place, ways) {
+  const c = [place.lat, place.lng];
+  const near = ways.filter((w) => !w.tags.highway.endsWith('_link') && RANK[w.tags.highway] >= 3 && label(w.tags))
+    .map((w) => ({ w, d: Math.min(...densify(w.geometry.map((g) => [g.lat, g.lon])).map((p) => meters(c, p))) }))
+    .sort((x, y) => x.d - y.d);
+  const best = near.find((x) => RANK[x.w.tags.highway] >= 4 && x.d < 700) ?? near.find((x) => x.d < 500);
+  if (!best) return null;
+  const name = label(best.w.tags);
+  return { test: (v) => v === name };
+}
+
 export function pickRoad(place, ways) {
-  const want = ROADS[place.id];
+  const want = ROADS[place.id] ?? mainRoad(place, ways);
   if (!want) return null;
   const c = [place.lat, place.lng];
   const same = ways
     .filter((w) => !w.tags.highway.endsWith('_link') && [w.tags.name, w.tags['name:ar'], w.tags.ref].some((v) => v && want.test(v)))
     .map((w) => ({ w, pts: densify(w.geometry.map((g) => [g.lat, g.lon])) }))
     .map((x) => ({ ...x, d: Math.min(...x.pts.map((p) => meters(c, p))) }));
-  const best = same.filter((x) => x.d < REACH).sort((x, y) => x.d - y.d)[0];
+  const best = same.filter((x) => x.d < (ROADS[place.id] ? REACH : 700)).sort((x, y) => x.d - y.d)[0];
   if (!best) return null;
   // L markaz: a2rab no2ta 3al tari2 nafsa.
   const center = best.pts.reduce((m, p) => (meters(c, p) < meters(c, m) ? p : m));
