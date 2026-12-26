@@ -37,7 +37,7 @@ const matchers = places
 
 export function findPlaces(text) {
   // "fi ettijeh Zahle": Zahle hiye l wejha, mesh mawke3 l 2ate3.
-  let rest = normalize(text).replace(/الحمرا بلازا/g, ' # ').replace(/(?:في |ب)?اتجاه \p{L}+|(?<!\p{L})(?:نحو|toward|towards) \p{L}+/gu, ' # ');
+  let rest = normalize(text).replace(/الحمرا بلازا/g, ' # ').replace(/الطريق المودي[هة]? الى المطار/g, 'طريق المطار').replace(/(?:في |ب)?اتجاه \p{L}+|(?<!\p{L})(?:نحو|toward|towards) \p{L}+/gu, ' # ');
   const found = new Map();
   for (const { place, re } of matchers) {
     rest = rest.replace(re, () => { found.set(place.id, place); return ' # '; });
@@ -80,7 +80,8 @@ export function extract(post) {
       else if (closed) status = 'closed';
     }
     if (status === 'open' && (opinion || DEMAND.test(c) || TALKS.test(c))) status = null;
-    const found = findPlaces(c);
+    // "L ettisalet bayn Baabda w Haret Hreik lam tanja7 bi fat7...": hawde ahl l 7ake, mesh mawke3 l 2ate3.
+    const found = findPlaces(stay ? c.replace(/(?<!\p{L})بين \p{L}+(?: \p{L}+)? و\p{L}+(?: \p{L}+)?/gu, ' ') : c);
     if (c.startsWith('•') && !status && !open && !closed) {
       if (list && !NOT_FACT.test(c)) for (const place of found) hits.set(place.id, { place, status: list });
       continue;

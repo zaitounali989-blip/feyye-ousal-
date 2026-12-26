@@ -245,3 +245,9 @@ test('"no agreement to open" beats a reopening from a moment ago', () => {
   const r = build([{ source: 'a', posts: [p('فتح طريق المطار', 0)] }, { source: 'b', posts: [p('لا اتفاق على فتح طريق المطار', 5)] }], null, new Date(+t0 + 6 * 60e3));
   assert.deepEqual(r.points.map((x) => x.status), ['closed']);
 });
+
+test('the two sides of the talks are not closed roads', () => {
+  const want = { general: false, 'airport-road': 'closed' };
+  assert.deepEqual(run('الجديد: الاتصالات بين بعبدا وحارة حريك لم تنجح حتى الساعة في فتح الطريق المؤدية الى المطار'), want);
+  assert.deepEqual(run('لا اتفاق بين الجيش والمحتجين على فتح طريق المطار'), want);
+});
