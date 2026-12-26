@@ -26,7 +26,7 @@ adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; adb s
 adb shell input swipe 540 1700 540 900 300; sleep 3; tap 'نبّهني'; s 2-permission
 tap 'Allow"'; sleep 3; s 3-on; sleep 25
 echo "jobs: $(dump_ | head -5)"; adb shell dumpsys jobscheduler $P | grep -E "JOB |Service:|namespace" | head -12
-adb shell input keyevent HOME; sleep 2; adb shell am kill $P; sleep 3; echo "running: [$(adb shell pidof $P)]"
+adb shell input keyevent HOME; sleep 2; sleep 5; adb shell "kill -9 \$(pidof $P)"; sleep 4; echo "running: [$(adb shell pidof $P)]"
 python3 .github/fake-news.py closed > srv/closures.json
 adb shell date $(date -u -d '+16 min' +%m%d%H%M%Y.%S); sleep 3
 run_
