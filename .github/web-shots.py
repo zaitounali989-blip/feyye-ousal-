@@ -17,9 +17,15 @@ with sync_playwright() as p:
         g.goto(url); g.wait_for_timeout(25000); shot('1-start')
         # Bi lawha b ras l lawha: x men l yamin (3arabe).
         x = w - 160
+        over = '''([x,y]) => { let out=[], r=document, seen=new Set();
+          while (r && !seen.has(r)) { seen.add(r); const l=r.elementsFromPoint(x,y).slice(0,6);
+            out.push(l.map(e=>e.tagName+'.'+(e.className.baseVal??e.className)+'#'+e.id+':'+getComputedStyle(e).pointerEvents).join(' > ')); r=l[0]&&l[0].shadowRoot; }
+          return out.join(' || ') }'''
+        log.write(f'{name} OVER {g.evaluate(over, [x, 166])}\n')
+        g.evaluate('''() => { for (const t of ['mousedown','mouseup','click']) addEventListener(t, e => console.log('EV '+t+' '+Math.round(e.clientX)+','+Math.round(e.clientY)+' '+e.composedPath().slice(0,4).map(n=>(n.tagName||'')+'.'+(n.className||'')).join(' < ')), true) }''')
         g.mouse.click(x, 166); g.wait_for_timeout(5000); shot('2-pick')
         g.mouse.click(x, 34); g.wait_for_timeout(1500)
-        g.keyboard.type('Choueifat', delay=60); g.wait_for_timeout(6000); shot('3-search')
+        g.keyboard.type('Damour', delay=60); g.wait_for_timeout(6000); shot('3-search')
         g.mouse.click(x, 92); g.wait_for_timeout(6000); shot('4-found')
         g.mouse.click(x, h - 102); g.wait_for_timeout(18000); shot('5-routes')
         c.close()

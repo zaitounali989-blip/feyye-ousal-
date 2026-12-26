@@ -1380,7 +1380,7 @@ class _MapPageState extends State<MapPage> {
               Positioned(
                 // Shmel dayman: zerr ma3loumet l map 3al yamin.
                 left: 12,
-                bottom: wide ? 48 : height * (_picking ? .36 : .26),
+                bottom: wide ? 48 : height * (_picking ? .36 : kIsWeb ? .30 : .26),
                 child: PointerInterceptor(child: FloatingActionButton.small(
                   tooltip: tr('موقعي', 'My location', 'Ma position'),
                   backgroundColor: Sign.surface,
