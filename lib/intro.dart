@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'settings.dart';
@@ -44,7 +45,10 @@ class _IntroPageState extends State<IntroPage> {
   @override
   Widget build(BuildContext context) {
     final last = _at == 2;
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (Sign.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -67,7 +71,7 @@ class _IntroPageState extends State<IntroPage> {
                   children: [
                     _page(
                       IntroArt.detour,
-                      tr('اعرف المقطوع قبل ما تمشي', 'Know what is closed before you go', 'Sachez ce qui est coupé avant de partir'),
+                      tr('اعرف المقطوع قبل أن تنطلق', 'Know what is closed before you go', 'Sachez ce qui est coupé avant de partir'),
                       tr('نجمع أخبار الطرقات المقطوعة في لبنان ونضعها على الخريطة. إذا كانت طريقك مقطوعة، نعطيك طريقاً غيرها.',
                           'We gather news of closed roads in Lebanon and put them on the map. If your road is closed, we give you another one.',
                           'Nous réunissons les infos sur les routes coupées au Liban et les plaçons sur la carte. Si votre route est coupée, nous en proposons une autre.'),
@@ -84,7 +88,7 @@ class _IntroPageState extends State<IntroPage> {
                     ),
                     _page(
                       IntroArt.location,
-                      tr('من وين منطلق؟', 'Where do you start from?', "D'où partez-vous ?"),
+                      tr('من أين تنطلق؟', 'Where do you start from?', "D'où partez-vous ?"),
                       tr('نستعمل موقعك فقط عندما تطلبه: لنريك أين أنت، ولنحسب الطريق من عندك.',
                           'We use your location only when you ask: to show where you are, and to work out a route from there.',
                           'Votre position sert seulement à votre demande : vous situer et calculer un trajet depuis chez vous.'),
@@ -92,7 +96,7 @@ class _IntroPageState extends State<IntroPage> {
                     _page(
                       IntroArt.trip,
                       tr('طريقك كل يوم', 'Your daily road', 'Votre trajet quotidien'),
-                      tr('حدّد بيتك وعملك مرة واحدة. كل ما تفتح التطبيق، نقول لك إذا كان في قطع على طريقك.',
+                      tr('حدّد بيتك وعملك مرة واحدة. وكلما فتحت التطبيق نخبرك إن كان على طريقك قطع.',
                           'Set your home and work once. Each time you open the app, we tell you if there is a closure on your way.',
                           "Indiquez une fois votre maison et votre travail. À chaque ouverture, nous signalons les coupures sur votre route."),
                     ),
@@ -142,6 +146,7 @@ class _IntroPageState extends State<IntroPage> {
             ]),
           ),
         ),
+      ),
       ),
     );
   }

@@ -19,8 +19,8 @@ start; for i in 1 2 3 4 5; do s 0-splash-$i; done
 sleep 25; s 1-intro
 tap 'التالي'; s 2-location; tap 'اسمح بالموقع'; s 3-permission
 adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; grep -q 'While using' u.xml && tap 'While using'
-s 4-trip; tap 'حدّد بيتك'; sleep 25; s 5-pick-home; tap 'إلغاء'; sleep 6; s 6-map-update
-tap 'ليس الآن'; s 7-dismissed
+s 4-trip; tap 'حدّد بيتك وعملك"'; sleep 25; s 5-pick-home; tap 'إلغاء'; sleep 6; s 6-map-update
+tap 'ليس الآن'; sleep 1; s 7-dismissed
 adb shell am force-stop $P; adb shell svc wifi disable; adb shell svc data disable; sleep 4
 start; sleep 25; s 8-offline
 adb shell svc wifi enable; adb shell svc data enable; sleep 45; s 9-back-online
