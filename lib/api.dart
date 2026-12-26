@@ -22,7 +22,10 @@ class Api {
         final json = jsonDecode(await _rpc('get_news', const {}));
         if (json is Map<String, dynamic>) {
           final data = NewsData.fromJson(json);
-          if (!data.isStale(DateTime.now())) return data;
+          if (!data.isStale(DateTime.now())) {
+            _keep('news_cache', jsonEncode(json));
+            return data;
+          }
         }
       } catch (_) {
         // Mnjarreb GitHub.
@@ -31,8 +34,30 @@ class Api {
     if (_dataUrl.isEmpty) throw StateError('DATA_URL is missing');
     final res = await http.get(Uri.parse(_dataUrl)).timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}');
-    return NewsData.fromJson(jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+    final body = utf8.decode(res.bodyBytes);
+    final data = NewsData.fromJson(jsonDecode(body) as Map<String, dynamic>);
+    _keep('news_cache', body);
+    return data;
   }
+
+  static Future<void> _keep(String key, String body) async =>
+      (await SharedPreferences.getInstance()).setString(key, body);
+
+  /// Ekher shi wosel, la wa2t ma fi internet.
+  static Future<(NewsData?, List<UserReport>)> saved() async {
+    final p = await SharedPreferences.getInstance();
+    final news = p.getString('news_cache'), reports = p.getString('reports_cache');
+    final now = DateTime.now();
+    return (
+      news == null ? null : NewsData.fromJson(jsonDecode(news) as Map<String, dynamic>),
+      reports == null
+          ? const <UserReport>[]
+          : _reports(reports).where((r) => now.difference(r.lastAt) < const Duration(hours: 3)).toList(),
+    );
+  }
+
+  static List<UserReport> _reports(String body) =>
+      (jsonDecode(body) as List).cast<Map<String, dynamic>>().map(UserReport.fromJson).toList();
 
   static Future<History> history(int days) async => History.fromJson(
       jsonDecode(await _rpc('get_history', {'p_days': days})) as Map<String, dynamic>);
@@ -40,10 +65,9 @@ class Api {
   static Future<List<UserReport>> reports() async {
     if (!reportsEnabled) return const [];
     final body = await _rpc('active_reports', const {});
-    return (jsonDecode(body) as List)
-        .cast<Map<String, dynamic>>()
-        .map(UserReport.fromJson)
-        .toList();
+    final reports = _reports(body);
+    _keep('reports_cache', body);
+    return reports;
   }
 
   static Future<void> submit(double lat, double lng, String reason, RoadLines road) async =>

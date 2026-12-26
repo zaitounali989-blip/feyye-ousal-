@@ -21,7 +21,7 @@
   <script>maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', false).catch(console.error);</script>
   <style>
     body { margin: 0; background: #F1F3F1; color: #1A2430; font-family: system-ui, sans-serif; }
-    #wait { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; font-size: 18px; }
+    #wait { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; font-size: 26px; }
     #wait img { width: 88px; margin: 0 auto 16px; }
     /* Masdar l map: fo2 l lawha 3al telephone. */
     flt-platform-view, .maplibregl-map { isolation: isolate; }
@@ -32,7 +32,7 @@
   </style>
 </head>
 <body>
-  <div id="wait"><img src="icons/192.png" alt="">جارٍ فتح الخريطة</div>
+  <div id="wait"><img src="icons/192.png" alt=""><b>فيي أوصل؟</b></div>
   <script>addEventListener('flutter-first-frame', () => document.getElementById('wait').remove());</script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

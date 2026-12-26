@@ -1,8 +1,8 @@
 name: Build APK
 on:
   push:
-    branches: [main]
-    paths: ["lib/**", "assets/**", "test/**", "pubspec.yaml", ".github/workflows/build-apk.yml"]
+    branches: [main, web]
+    paths: ["lib/**", "android_res/**", ".github/try.sh", "assets/**", "test/**", "pubspec.yaml", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
@@ -29,17 +29,53 @@ jobs:
           sed -i '0,/<queries>/s//<queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE"\/><\/intent>/' $M
           grep -q 'permission.INTERNET' $M && grep -q TTS_SERVICE $M
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp assets/icon/$d.png android/app/src/main/res/mipmap-$d/ic_launcher.png; done
+          cp -r android_res/res/. android/app/src/main/res/
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
       - run: >-
           flutter build apk --release --build-number=${{ github.run_number }}
+          --dart-define=BUILD=${{ github.run_number }}
+          --dart-define=UPDATE_URL=${{ github.ref == 'refs/heads/main' && format('https://github.com/{0}/releases/download/latest/version.json', github.repository) || 'http://10.0.2.2:8000/version.json' }}
           --dart-define=DATA_URL=https://raw.githubusercontent.com/${{ github.repository }}/data/closures.json
           --dart-define=SUPABASE_URL=https://vvnnizqzldcgqsammyej.supabase.co
           --dart-define=SUPABASE_KEY=sb_publishable_KxxH7-42AjTiXkHXC1wF6A_YIBZUzTP
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: build/app/outputs/flutter-apk/app-release.apk, retention-days: 3 }
       - name: Publish APK
+        if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk feyye-ousal.apk
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "Feyye Ousal APK" --notes "Tajribe"
           gh release upload latest feyye-ousal.apk --clobber
+          # Ba3d l APK: l app bye2ra hayda la ya3ref iza fi nos5a jdide.
+          V=$(sed -n 's/^version: \([0-9.]*\).*/\1/p' pubspec.yaml)
+          echo "{\"build\": ${{ github.run_number }}, \"version\": \"$V\"}" > version.json
+          gh release upload latest version.json --clobber
+  # Men branch web bas: njarreb l APK 3a telephone wehme abel ma yenzal lal nes.
+  try:
+    needs: build
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash .github/try.sh
+      - name: Publish pictures to the try-shots branch
+        if: always()
+        run: |
+          mkdir -p shots; cd shots && git init -q -b try-shots && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "try screenshots"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" try-shots

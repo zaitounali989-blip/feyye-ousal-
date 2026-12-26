@@ -1,6 +1,12 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'package:flutter/material.dart';
 import 'dart:convert';
 
 import 'package:feyye_ousal/directions.dart';
+import 'package:feyye_ousal/intro.dart';
+import 'package:feyye_ousal/net.dart';
+import 'package:feyye_ousal/update.dart';
 import 'package:feyye_ousal/history.dart';
 import 'package:feyye_ousal/map_style.dart';
 import 'package:feyye_ousal/models.dart';
@@ -218,5 +224,31 @@ void main() {
       expect(duration(o.first.seconds), '16 د');
       expect(duration(4800), '1 س 20 د');
     });
+  });
+
+  test('new version: only a newer build that was not skipped', () {
+    const body = '{"build": 20, "version": "0.11.0"}';
+    expect(AppUpdate.parse(body, current: 19)?.version, '0.11.0');
+    expect(AppUpdate.parse(body, current: 20), isNull);
+    expect(AppUpdate.parse(body, current: 19, skipped: 20), isNull);
+  });
+  test('offline is not the same as a server error', () {
+    expect(isOffline(http.ClientException('Failed host lookup')), isTrue);
+    expect(isOffline(http.ClientException('HTTP 500')), isFalse);
+  });
+  testWidgets('intro fits a small phone and can be skipped', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view
+      ..physicalSize = const Size(320, 568)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: IntroPage()));
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ليس الآن'));
+    await tester.pumpAndSettle();
+    expect(find.text('حدّد بيتك وعملك'), findsOneWidget);
+    await tester.tap(find.text('تخطّي'));
+    expect(settings.introDone, isTrue);
   });
 }

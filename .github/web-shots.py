@@ -14,7 +14,8 @@ with sync_playwright() as p:
         g.on('requestfailed', lambda r: log.write(f'{name} FAILED {r.url[:150]} {r.failure}\n'))
         g.on('response', lambda r: r.status >= 400 and log.write(f'{name} {r.status} {r.url[:150]}\n'))
         shot = lambda n: g.screenshot(path=f'shots/{name}-{n}.png')
-        g.goto(url); g.wait_for_timeout(25000); shot('1-start')
+        g.goto(url); g.wait_for_timeout(25000); shot('0-intro')
+        g.mouse.click(50 if name == 'phone' else 440, 36); g.wait_for_timeout(15000); shot('1-start')
         # Bi lawha b ras l lawha: x men l yamin (3arabe).
         x = w - 160
         over = '''([x,y]) => { let out=[], r=document, seen=new Set();
@@ -31,7 +32,8 @@ with sync_playwright() as p:
     # L lawha lezem te7me l map ta7ta 3a kel ndafet shashe.
     for w, h, ratio in [(390, 844, 1), (390, 844, 3), (412, 915, 2.625), (700, 800, 1)]:
         c = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=ratio)
-        g = c.new_page(); g.goto(url); g.wait_for_timeout(15000)
+        g = c.new_page(); g.goto(url); g.wait_for_timeout(12000)
+        g.mouse.click(50 if w < 600 else 150, 36); g.wait_for_timeout(10000)
         log.write(f'check {w}x{h}@{ratio} OVER {g.evaluate(over, [w - 160, 166])}\n')
         c.close()
     log.close(); b.close()

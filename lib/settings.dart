@@ -9,12 +9,17 @@ enum AppLang { ar, en, fr }
 class Settings extends ChangeNotifier {
   AppLang lang = AppLang.ar;
   ThemeMode theme = ThemeMode.system;
+  bool introDone = false;
+
+  /// Men l ta3rif: l shakhes baddo y7added l bayt w l shoghol deghre.
+  bool startTrip = false;
 
   Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
       lang = AppLang.values.asNameMap()[p.getString('lang')] ?? lang;
       theme = ThemeMode.values.asNameMap()[p.getString('theme')] ?? theme;
+      introDone = p.getBool('intro_done') ?? false;
       notifyListeners();
     } catch (_) {
       // Mnkammel bel default.
@@ -25,6 +30,13 @@ class Settings extends ChangeNotifier {
     lang = v;
     notifyListeners();
     (await SharedPreferences.getInstance()).setString('lang', v.name);
+  }
+
+  Future<void> finishIntro({bool trip = false}) async {
+    introDone = true;
+    startTrip = trip;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('intro_done', true);
   }
 
   Future<void> setTheme(ThemeMode v) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'intro.dart';
 import 'map_page.dart';
 import 'settings.dart';
 import 'theme.dart';
@@ -31,7 +32,12 @@ class FeyyeOusalApp extends StatelessWidget {
             supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: buildTheme(),
-            home: MapPage(dark: dark, lang: settings.lang),
+            home: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: settings.introDone
+                  ? MapPage(dark: dark, lang: settings.lang)
+                  : const IntroPage(),
+            ),
           );
         },
       );

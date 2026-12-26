@@ -17,10 +17,12 @@ import 'directions.dart';
 import 'history.dart';
 import 'map_style.dart';
 import 'models.dart';
+import 'net.dart';
 import 'search.dart';
 import 'settings.dart';
 import 'theme.dart';
 import 'trip.dart';
+import 'update.dart';
 import 'widgets.dart';
 
 TextDirection _direction(String s) =>
@@ -49,8 +51,10 @@ class _MapPageState extends State<MapPage> {
   List<UserReport> _reports = [];
   final List<UserReport> _tests = [];
   int _testId = 0;
-  bool _failed = false, _loading = false, _planning = false, _testMode = false;
-  Timer? _timer;
+  bool _failed = false, _offline = false, _fresh = false, _loading = false, _planning = false, _testMode = false;
+  Timer? _timer, _retry;
+  AppUpdate? _update;
+  Set<String> _seenMarks = {};
   _Picking _pick = _Picking.none;
   bool get _picking => _pick != _Picking.none;
   Trip? _trip;
@@ -64,7 +68,7 @@ class _MapPageState extends State<MapPage> {
   bool _locating = false;
 
   String? _style;
-  int _styleTurn = 0;
+  int _styleTurn = 0, _styleKey = 0;
   CameraPosition _camera = CameraPosition(target: LatLng(33.862, 35.515), zoom: 11.5);
   History? _history;
   final _tts = FlutterTts();
@@ -90,11 +94,38 @@ class _MapPageState extends State<MapPage> {
       setState(() => _trip = t);
       _draw();
     });
+    if (settings.startTrip) {
+      settings.startTrip = false;
+      _pick = _Picking.home;
+    }
+    _showSaved();
     _refresh();
+    _checkUpdate();
     _timer = Timer.periodic(const Duration(minutes: 2), (t) {
       _refresh();
+      if (t.tick % 180 == 0) _checkUpdate();
       if (t.tick % 5 == 0) _loadHistory();
     });
+  }
+
+  /// Awwal shi l akhbar l ma7fouza, w ba3da l jdide bas tousal.
+  Future<void> _showSaved() async {
+    try {
+      final (news, reports) = await Api.saved();
+      if (!mounted || _fresh) return;
+      setState(() {
+        _news ??= news;
+        if (_reports.isEmpty) _reports = reports;
+      });
+      _draw();
+    } catch (e) {
+      debugPrint('saved: $e');
+    }
+  }
+
+  Future<void> _checkUpdate() async {
+    final update = await AppUpdate.check();
+    if (mounted && update != null) setState(() => _update = update);
   }
 
   @override
@@ -113,7 +144,12 @@ class _MapPageState extends State<MapPage> {
   Future<void> _loadStyle() async {
     final turn = ++_styleTurn;
     final style = await loadStyle(dark: widget.dark, lang: widget.lang.name);
-    if (mounted && turn == _styleTurn) setState(() => _style = style);
+    if (mounted && turn == _styleTurn) {
+      setState(() {
+        _style = style;
+        _styleKey = turn;
+      });
+    }
   }
 
   Future<void> _loadHistory() async {
@@ -167,6 +203,7 @@ class _MapPageState extends State<MapPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _retry?.cancel();
     _tts.stop();
     _panel.dispose();
     super.dispose();
@@ -179,28 +216,43 @@ class _MapPageState extends State<MapPage> {
     setState(() => _loading = true);
     NewsData? news;
     List<UserReport>? reports;
-    var failed = false;
+    var failed = false, offline = 0;
     try {
       news = await Api.news();
     } catch (e) {
       debugPrint('news: $e');
       failed = true;
+      if (isOffline(e)) offline++;
     }
     try {
       reports = await Api.reports();
-    } catch (_) {
+    } catch (e) {
       failed = true;
+      if (isOffline(e)) offline++;
     }
     if (!mounted) return;
+    final back = _offline && offline < 2;
     final now = DateTime.now();
     setState(() {
       _loading = false;
       _failed = failed;
+      _offline = offline == 2;
+      _fresh = _fresh || news != null;
       _news = news ?? _news;
       _reports = reports ??
           _reports.where((r) => now.difference(r.lastAt) < const Duration(hours: 3)).toList();
     });
     _draw();
+    _retry?.cancel();
+    if (_offline) _retry = Timer(const Duration(seconds: 20), _refresh);
+    if (back) {
+      _loadHistory();
+      // L map ma l72et te7mal abel ma yerja3 l internet.
+      if (!_styleReady) {
+        _map = null;
+        _loadStyle();
+      }
+    }
   }
 
   List<NewsPoint> get _points {
@@ -304,6 +356,7 @@ class _MapPageState extends State<MapPage> {
             id: --_testId, lat: at.latitude, lng: at.longitude, reason: reason, road: road));
       });
       _draw();
+      HapticFeedback.mediumImpact();
       _say(tr('تجربة على هاتفك فقط. اضغط على العلامة لتأكيدها', 'A test on your phone only. Tap the sign to confirm it', 'Un essai sur votre téléphone. Touchez le panneau pour confirmer'));
       return;
     }
@@ -314,6 +367,7 @@ class _MapPageState extends State<MapPage> {
   Future<void> _send(Future<void> Function() action, String done) async {
     try {
       await action();
+      HapticFeedback.mediumImpact();
       if (mounted) _say(done);
       await _refresh();
     } catch (_) {
@@ -463,6 +517,7 @@ class _MapPageState extends State<MapPage> {
         _pick = _Picking.none;
       });
       _draw();
+      HapticFeedback.lightImpact();
       _fit(dirs.route, bottom: .46);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_panel.isAttached) {
@@ -481,6 +536,7 @@ class _MapPageState extends State<MapPage> {
 
   void _choose(int i) {
     final dirs = _dirs!.choose(i);
+    HapticFeedback.selectionClick();
     setState(() => _dirs = dirs);
     _draw();
     _fit(dirs.route, bottom: .46);
@@ -604,7 +660,9 @@ class _MapPageState extends State<MapPage> {
     await map.addImage('me', await _dot(ratio));
     await map.setSymbolIconAllowOverlap(true);
     _styleReady = true;
+    _seenMarks = {};
     _draw();
+    if (_picking) _zoomForPicking();
   }
 
   static Future<Uint8List> _dot(double ratio) async {
@@ -665,8 +723,16 @@ class _MapPageState extends State<MapPage> {
     final data = <Map<String, dynamic>>[];
     final casings = <LineOptions>[];
     final lines = <LineOptions>[];
+    final calm = MediaQuery.disableAnimationsOf(context);
+    final marks = <String>{};
+    final fresh = <int>[];
     void add(double lat, double lng, Mark mark, RoadLines road, String kind, int index) {
-      symbols.add(SymbolOptions(geometry: LatLng(lat, lng), iconImage: mark.name, iconSize: iconSize));
+      final id = '$lat,$lng,${mark.name}';
+      marks.add(id);
+      final pop = !calm && !_seenMarks.contains(id);
+      if (pop) fresh.add(symbols.length);
+      symbols.add(SymbolOptions(
+          geometry: LatLng(lat, lng), iconImage: mark.name, iconSize: pop ? iconSize * .4 : iconSize));
       data.add({'kind': kind, 'index': index});
       if (mark == Mark.open) return;
       for (final line in road) {
@@ -727,7 +793,18 @@ class _MapPageState extends State<MapPage> {
     await map.clearLines();
     await map.clearSymbols();
     if (path.isNotEmpty || casings.isNotEmpty) await map.addLines([...path, ...casings, ...lines]);
-    if (symbols.isNotEmpty) await map.addSymbols(symbols, data);
+    if (symbols.isEmpty) return;
+    final drawn = await map.addSymbols(symbols, data);
+    _seenMarks = marks;
+    // L 3aleme l jdide btekbar b na3oume.
+    for (final f in const [.7, .95, 1.15, 1.06, 1.0]) {
+      if (fresh.isEmpty) break;
+      await Future<void>.delayed(const Duration(milliseconds: 35));
+      if (!mounted || _map != map) return;
+      await Future.wait([
+        for (final i in fresh) map.updateSymbol(drawn[i], SymbolOptions(iconSize: iconSize * f)),
+      ]);
+    }
   }
 
   void _onSymbolTap(Symbol symbol) {
@@ -883,15 +960,17 @@ class _MapPageState extends State<MapPage> {
     final checked = news?.lastSuccessAt == null ? null : tr('آخر فحص ${timeAgo(news!.lastSuccessAt!, now)}', 'Checked ${timeAgo(news.lastSuccessAt!, now)}', 'Vérifié ${timeAgo(news.lastSuccessAt!, now)}');
     // Ma mn2oul "salke" abadan: 3adam wjoud khabar mesh ya3ne tari2 mafto7a.
     final (Color color, String title, String? detail) = closed > 0
-        ? (Sign.red, closedCount(closed), _failed ? tr('تعذّر التحديث، قد تكون المعلومات قديمة', 'Could not update, this may be old', 'Mise à jour impossible, infos peut-être anciennes') : checked)
-        : news == null
+        ? (Sign.red, closedCount(closed), _offline ? tr('لا إنترنت. ${checked ?? ''}', 'No internet. ${checked ?? ''}', 'Pas d’internet. ${checked ?? ''}') : _failed ? tr('تعذّر التحديث، قد تكون المعلومات قديمة', 'Could not update, this may be old', 'Mise à jour impossible, infos peut-être anciennes') : checked)
+        : _offline
+            ? (Sign.ink, tr('لا إنترنت', 'No internet', 'Pas d’internet'), checked ?? tr('تظهر الأخبار عند عودة الاتصال', 'News will show once you are back online', 'Les infos reviendront avec la connexion'))
+            : news == null || (!_fresh && !_failed)
             ? _failed
                 ? (Sign.ink, tr('تعذّر تحميل الأخبار', 'Could not load the news', 'Impossible de charger les infos'), tr('تأكد من الإنترنت ثم حدّث', 'Check your internet, then refresh', 'Vérifiez internet puis actualisez'))
                 : (Sign.blue, tr('جارٍ تحميل الأخبار', 'Loading news', 'Chargement des infos'), null)
             : news.isStale(now)
                 ? (Sign.ink, tr('الأخبار لا تصل حالياً', 'News is not coming in', 'Les infos n’arrivent pas'), checked ?? tr('لا نعرف حال الطرقات الآن', 'We do not know the state of the roads now', 'État des routes inconnu pour le moment'))
                 : (Sign.blue, tr('لا خبر عن طرقات مقطوعة', 'No news of closed roads', 'Aucune coupure signalée'), '${tr('هذا لا يعني أن طريقك سالكة.', 'That does not mean your road is clear.', 'Cela ne veut pas dire que la route est libre.')} ${checked ?? ''}');
-    final answer = news == null || news.isStale(now) ? null : _tripAnswer(closed, checked);
+    final answer = news == null || news.isStale(now) || (closed == 0 && (_offline || !_fresh)) ? null : _tripAnswer(closed, checked);
     return (color: answer?.color ?? color, title: answer?.title ?? title, detail: answer?.detail ?? detail);
   }
 
@@ -1123,6 +1202,57 @@ class _MapPageState extends State<MapPage> {
     ]);
   }
 
+  Widget _offlineTile() {
+    final at = _news?.lastSuccessAt;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 8, 10),
+      child: Row(spacing: 14, children: [
+        Icon(Icons.wifi_off, color: Sign.muted, size: 28),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('أنت بلا إنترنت', 'You are offline', 'Vous êtes hors ligne'),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            Text(
+                at == null
+                    ? tr('نحاول من جديد تلقائياً.', 'We keep trying automatically.', 'Nouvel essai automatique.')
+                    : tr('هذه آخر أخبار محفوظة، ${timeAgo(at, DateTime.now())}. قد تكون الطرقات تغيّرت.', 'These are the last saved news, ${timeAgo(at, DateTime.now())}. Roads may have changed.', 'Dernières infos enregistrées, ${timeAgo(at, DateTime.now())}. Les routes ont pu changer.'),
+                style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+          ]),
+        ),
+        TextButton(
+            onPressed: _loading ? null : _refresh,
+            child: Text(tr('حاول الآن', 'Try now', 'Réessayer'))),
+      ]),
+    );
+  }
+
+  Widget _updateBar(AppUpdate update) => Material(
+        elevation: 6,
+        color: Sign.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(14, 4, 0, 4),
+          child: Row(children: [
+            Icon(Icons.system_update, color: Sign.accent),
+            SizedBox(width: 12),
+            Expanded(
+                child: Text(tr('نسخة جديدة ${update.version}', 'New version ${update.version}', 'Nouvelle version ${update.version}'),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+            TextButton(
+                onPressed: () => _open(_appLink),
+                child: Text(tr('نزّلها', 'Download', 'Télécharger'),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+            IconButton(
+                tooltip: tr('ليس الآن', 'Not now', 'Pas maintenant'),
+                onPressed: () {
+                  update.skip();
+                  setState(() => _update = null);
+                },
+                icon: Icon(Icons.close)),
+          ]),
+        ),
+      );
+
   /// Metel Google Maps: "ila ayn?", w ba3da esem l wijhe w zerr l eghle2.
   Widget _whereBar() {
     final dirs = _dirs;
@@ -1224,6 +1354,7 @@ class _MapPageState extends State<MapPage> {
           decoration: BoxDecoration(color: const Color(0xFFC3CBD2), borderRadius: BorderRadius.circular(2)),
         ),
       ),
+      if (_offline) _offlineTile(),
       if (_dirs case final d?) _directionsTile(d),
       Padding(
         padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -1231,7 +1362,9 @@ class _MapPageState extends State<MapPage> {
       ),
       if (_dirs == null) _tripTile(),
       _summaryTile(),
-      if (route == null && points.isEmpty && reports.isEmpty && alerts.isEmpty)
+      if (_news == null && !_failed)
+        const LoadingRows()
+      else if (!_offline && route == null && points.isEmpty && reports.isEmpty && alerts.isEmpty)
         Padding(
           padding: EdgeInsets.fromLTRB(20, 12, 20, 12),
           child: Text(tr('عند وصول خبر أو تبليغ، تظهر الطريق هنا وعلى الخريطة.', 'When news or a report comes in, the road shows here and on the map.', 'Dès une info ou un signalement, la route apparaît ici et sur la carte.'),
@@ -1295,6 +1428,8 @@ class _MapPageState extends State<MapPage> {
                 child: PointerInterceptor(child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
                   if (!_picking) _verdict(),
                   if (!_picking) _whereBar(),
+                  if (!_picking && _dirs == null)
+                    if (_update case final u?) _updateBar(u),
                   if (_picking && _pick != _Picking.report)
                     PlaceSearch(
                       key: ValueKey(_pick),
@@ -1353,7 +1488,7 @@ class _MapPageState extends State<MapPage> {
           body: Stack(children: [
             if (style != null)
               Positioned(left: 0, top: 0, bottom: 0, right: mapRight, child: MapLibreMap(
-                key: ValueKey(style.hashCode),
+                key: ValueKey(_styleKey),
                 styleString: style,
                 initialCameraPosition: _camera,
                 minMaxZoomPreference: const MinMaxZoomPreference(6, 18),
@@ -1434,7 +1569,7 @@ class _MapPageState extends State<MapPage> {
             else if (_picking)
               Align(
                 alignment: Alignment.bottomCenter,
-                child: panel,
+                child: SlideUp(child: panel),
               )
             else
               DraggableScrollableSheet(

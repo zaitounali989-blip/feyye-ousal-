@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 const styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
 
@@ -85,8 +86,17 @@ String? _source;
 Future<String> loadStyle({required bool dark, required String lang}) async {
   try {
     if (_source == null) {
-      final res = await http.get(Uri.parse(styleUrl)).timeout(const Duration(seconds: 6));
-      if (res.statusCode == 200) _source = utf8.decode(res.bodyBytes);
+      final prefs = await SharedPreferences.getInstance();
+      try {
+        final res = await http.get(Uri.parse(styleUrl)).timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200) {
+          _source = utf8.decode(res.bodyBytes);
+          prefs.setString('style_cache', _source!);
+        }
+      } catch (_) {
+        // Bala internet: l nos5a l ma7fouza, w l map btefta7 li chefneh abel.
+      }
+      _source ??= prefs.getString('style_cache');
     }
     if (_source case final s?) return quietStyle(s, dark: dark, lang: lang);
   } catch (_) {

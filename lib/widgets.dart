@@ -303,3 +303,71 @@ class EndPanel extends StatelessWidget {
         ),
       );
 }
+
+/// Shakl l lista w l akhbar 3am te7mal.
+class LoadingRows extends StatefulWidget {
+  const LoadingRows({super.key});
+
+  @override
+  State<LoadingRows> createState() => _LoadingRowsState();
+}
+
+class _LoadingRowsState extends State<LoadingRows> with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _pulse.stop() : _pulse.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  Widget _bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(color: Sign.line, borderRadius: BorderRadius.circular(6)));
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: tr('جارٍ تحميل الأخبار', 'Loading news', 'Chargement des infos'),
+        child: FadeTransition(
+          opacity: _pulse.drive(Tween(begin: 1, end: .45)),
+          child: Column(children: [
+            for (final w in const [150.0, 110.0, 170.0])
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                child: Row(spacing: 14, children: [
+                  Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(color: Sign.line, shape: BoxShape.circle)),
+                  Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [_bar(w, 14), _bar(w * .7, 11)]),
+                ]),
+              ),
+          ]),
+        ),
+      );
+}
+
+/// L lawha btotla3 men ta7et.
+class SlideUp extends StatelessWidget {
+  const SlideUp({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 0 : 60, end: 0),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        builder: (_, y, child) => Transform.translate(offset: Offset(0, y), child: child),
+        child: child,
+      );
+}
