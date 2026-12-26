@@ -40,7 +40,10 @@ tap 'قطع على طريقك'; sleep 25; s 5-opened
 adb emu geo fix 35.4955 33.8720; tap '"البيت"'; s 6-home-permission; tap 'While using'
 adb emu geo fix 35.4955 33.8720; sleep 25; s 7-home-route
 # L ma7allet w asma2 l shaweri3 3al Android.
-tap '"البيت"'; adb shell input keyevent BACK; sleep 3; s 8-back
+adb shell input keyevent BACK; sleep 3
+adb shell input tap 700 220; sleep 5; adb shell input tap 540 210; sleep 3; adb shell input text iisesolutions; sleep 7; s 8-company
+adb shell input tap 540 340; sleep 20; s 9-streets
+adb shell input swipe 300 700 900 900 400; sleep 10; s 9-streets-moved
 cat server.txt | grep closures
 adb logcat -d | grep -E "flutter|FATAL|WM-|Workmanager" | tail -60 > shots/log.txt
 exit 0
