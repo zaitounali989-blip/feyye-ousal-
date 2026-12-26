@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'models.dart';
 import 'settings.dart';
 import 'theme.dart';
 
