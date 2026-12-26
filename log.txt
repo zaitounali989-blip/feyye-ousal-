@@ -1,0 +1,48 @@
+12-26 21:21:24.829  3539  3539 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 21:21:24.833  3539  3539 I AndroidRuntime: Using default boot image
+12-26 21:21:24.833  3539  3539 I AndroidRuntime: Leaving lock profiling enabled
+12-26 21:21:24.993  3539  3539 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-26 21:21:25.533  3539  3539 I AndroidRuntime: VM exiting with result code 0.
+12-26 21:21:27.207  3583  3662 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-26 21:21:29.602  3583  3583 D FlutterGeolocator: Creating service.
+12-26 21:21:29.602  3583  3583 D FlutterGeolocator: Binding to location service.
+12-26 21:21:30.114  3583  3583 D FlutterGeolocator: Flutter engine connected. Connected engine count 1
+12-26 21:22:00.881  5028  5028 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 21:22:00.898  5028  5028 I AndroidRuntime: Using default boot image
+12-26 21:22:00.898  5028  5028 I AndroidRuntime: Leaving lock profiling enabled
+12-26 21:22:01.070  5028  5028 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 21:22:02.261  5028  5028 D AndroidRuntime: Shutting down VM
+12-26 21:22:06.384  5113  5113 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 21:22:06.400  5113  5113 I AndroidRuntime: Using default boot image
+12-26 21:22:06.400  5113  5113 I AndroidRuntime: Leaving lock profiling enabled
+12-26 21:22:07.254  5113  5113 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 21:22:08.451  5113  5113 D AndroidRuntime: Shutting down VM
+12-26 21:22:13.082  5297  5297 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 21:22:13.090  5297  5297 I AndroidRuntime: Using default boot image
+12-26 21:22:13.090  5297  5297 I AndroidRuntime: Leaving lock profiling enabled
+12-26 21:22:13.290  5297  5297 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 21:22:14.495  5297  5297 D AndroidRuntime: Shutting down VM
+12-26 21:22:15.548  3583  3583 I flutter : history: Invalid argument(s): No host specified in URI /rest/v1/rpc/get_history
+12-26 21:22:15.620  3583  3583 I flutter : news: ClientException with SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 10.0.2.2, port = 49302, uri=http://10.0.2.2:8000/closures.json
+12-26 21:22:15.620  3583  3583 I flutter : update: ClientException with SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 10.0.2.2, port = 49314, uri=http://10.0.2.2:8000/version.json
+12-26 21:22:17.559   521   535 I DisplayDeviceRepository: Display device added: DisplayDeviceInfo{"flutter-vd#0": uniqueId="virtual:com.feyyeousal.feyye_ousal,10192,flutter-vd#0,0", 1080 x 2337, modeId 2, renderFrameRate 60.0, defaultModeId 2, supportedModes [{id=2, width=1080, height=2337, fps=60.0, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapab
+12-26 21:22:17.566   521   535 I LogicalDisplayMapper: Adding new display: 2: DisplayInfo{"flutter-vd#0", displayId 2, displayGroupId 0, FLAG_PRIVATE, real 1080 x 2337, largest app 1080 x 2337, smallest app 1080 x 2337, appVsyncOff 0, presDeadline 16666666, mode 260.0, defaultMode 2, modes [{id=2, width=1080, height=2337, fps=60.0, alternativeRefreshRates=[], supportedHdrTypes=[]}], hdrCapabilitie
+12-26 21:22:17.741   521   536 I DisplayDevice: [2] Layerstack set to 2 for virtual:com.feyyeousal.feyye_ousal,10192,flutter-vd#0,0
+12-26 21:22:17.986  3583  5405 I Mbgl-EGLConfigChooser: In emulator: false
+12-26 21:22:18.221  3583  5409 I Mbgl    : {RenderThread 66}[General]: GPU Identifier: Android Emulator OpenGL ES Translator (Google SwiftShader)
+12-26 21:22:18.891  5424  5424 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 21:22:18.902  5424  5424 I AndroidRuntime: Using default boot image
+12-26 21:22:18.902  5424  5424 I AndroidRuntime: Leaving lock profiling enabled
+12-26 21:22:19.141  5424  5424 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 21:22:20.518  5424  5424 D AndroidRuntime: Shutting down VM
+12-26 21:22:35.623  3583  3583 I flutter : news: ClientException with SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 10.0.2.2, port = 41266, uri=http://10.0.2.2:8000/closures.json
+12-26 21:22:45.551  3583  3583 I flutter : history: Invalid argument(s): No host specified in URI /rest/v1/rpc/get_history
+12-26 21:22:55.716  3583  3583 I flutter : news: ClientException with SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 10.0.2.2, port = 48844, uri=http://10.0.2.2:8000/closures.json
+12-26 21:23:15.552  3583  3583 I flutter : history: Invalid argument(s): No host specified in URI /rest/v1/rpc/get_history
+12-26 21:23:15.719  3583  3583 I flutter : news: ClientException with SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 10.0.2.2, port = 52652, uri=http://10.0.2.2:8000/closures.json
+12-26 21:23:35.722  3583  3583 I flutter : news: ClientException with SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 10.0.2.2, port = 54606, uri=http://10.0.2.2:8000/closures.json
+12-26 21:23:45.553  3583  3583 I flutter : history: Invalid argument(s): No host specified in URI /rest/v1/rpc/get_history
+12-26 21:23:55.788  3583  3583 I flutter : news: ClientException with SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 10.0.2.2, port = 33172, uri=http://10.0.2.2:8000/closures.json
+12-26 21:23:58.766  3583  5524 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-26 21:24:15.544  3583  3583 I flutter : news: ClientException with SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 10.0.2.2, port = 36284, uri=http://10.0.2.2:8000/closures.json
+12-26 21:24:15.554  3583  3583 I flutter : history: Invalid argument(s): No host specified in URI /rest/v1/rpc/get_history

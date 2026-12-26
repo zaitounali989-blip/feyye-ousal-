@@ -1,0 +1,3 @@
+12-26 21:22:17.986  3583  5405 I Mbgl-EGLConfigChooser: In emulator: false
+12-26 21:22:18.221  3583  5409 I Mbgl    : {RenderThread 66}[General]: GPU Identifier: Android Emulator OpenGL ES Translator (Google SwiftShader)
+12-26 21:23:58.766  3583  5524 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
