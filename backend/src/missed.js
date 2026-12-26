@@ -1,10 +1,13 @@
-import { extract, normalize } from './extract.js';
-import { sources } from './sources/index.js';
-const seen = new Set();
-for (const s of sources.filter((x) => x.name !== 'بنت جبيل')) {
-  let posts = []; try { posts = await s.fetchPosts({}); } catch { continue; }
-  for (const p of posts) { const k = normalize(p.title).replace(/[^\p{L}]/gu, ''); if (seen.has(k)) continue; seen.add(k);
-    const e = extract({ title: p.title, text: '' });
-    const r = /(قطع|اقفال|إقفال|إغلاق|فتح|يقطعون|مقطوع|سالك).{0,40}(طريق|طرق|السير|وتوستراد|اوتستراد|جسر|نفق|مفرق|تقاطع|مستديرة|ساحة)|(طريق|السير|جسر|مفرق).{0,60}(مقطوع|مقفل|سالك)|التحكم المروري/.test(p.title);
-    if (r) console.log(`M> ${p.publishedAt.toISOString().slice(5, 16)} | ${e.hits.map((h) => `${h.place.id}:${h.status}`).join(',') || (e.general ? 'GENERAL' : '-')} | ${p.title.slice(0, 210)}`); }
+// Marra we7de: mawke3 kel esem 3a OSM, w l toro2 l ra2isiye 7awalay.
+import { places } from './places.js';
+import roads from './roads.js';
+import { meters } from './build-roads.js';
+const names = `الكرك زحلة|المعلقة زحلة|كرك نوح|الفرزل|محطة سلهب زحلة|عرمون عاليه|مفرق عرمون|دوحة عرمون|بشامون|الفنار|كرم الزيتون|كفرشلان|القموعة|المنارة بيروت|النقاش|ضبية|برج حمود|السراي الكبير|الزلقا|طبرجا|القلمون|ترشيش|عيناتا الارز|عيناتا|العاقورة|كفردبيان|حدث بعلبك|الارز بشري|المدفون|شكا|البداوي|العبدة|المنية|ساحة النور طرابلس|ساحة عبد الحميد كرامي|تقاطع ايليا صيدا|ساحة النجمة صيدا|الاولي|السعديات|الرميلة|بر الياس|المرج البقاع|سعدنايل|قب الياس|المريجات|الشياح|صحراء الشويفات|حي السلم|المشرفية|الكفاءات|السفارة الكويتية بيروت|الجناح|السلطان ابراهيم|كوستا برافا|المدينة الرياضية بيروت|فردان|الصنائع|الاونيسكو بيروت|مار الياس بيروت|الروشة|البربير|المتحف بيروت|العدلية بيروت|الكرنتينا|الجميزة|الصيفي|الكحالة|عاريا|الجمهور|الفياضية|المحمرة عكار|دير عمار|العبودية|الهرمل|اللبوة|زغرتا|الدكوانة|الجديدة المتن|نهر ابراهيم|العقيبة|البوار|الصفرا|غزير|حالات|عمشيت|وادي الزينة|سبلين|الغازية|الزهراني|الصرفند|المصيلح|مرجعيون|بنت جبيل|عين الرمانة|فرن الشباك|الكرامة عكار|القبيات|بريتال|دورس|شمسطار|مجدل عنجر|عنجر|المديرج|حمانا|فالوغا|صنين|عيون السيمان|فاريا|اللقلوق|تنورين|بلونة|جعيتا|بيت مري|المنصورية|عين سعادة|بصاليم|رومية`.split('|');
+const get = async (u) => { const r = await fetch(u, { headers: { 'user-agent': 'FeyyeOusal/0.13 place check (github.com/zaitounali989-blip/feyye-ousal-)' } }); return r.ok ? r.json() : null; };
+const spots = [];
+for (const n of names) {
+  const q = new URLSearchParams({ q: n, format: 'json', limit: '3', countrycodes: 'lb', 'accept-language': 'ar' });
+  const r = await get(`https://nominatim.openstreetmap.org/search?${q}`);
+  console.log(`M> ${n} => ${(r ?? []).map((x) => `${(+x.lat).toFixed(4)},${(+x.lon).toFixed(4)} ${x.type} «${x.display_name.split('،').slice(0, 4).join('،').slice(0, 70)}»`).join(' ## ') || 'NONE'}`);
+  await new Promise((s) => setTimeout(s, 1100));
 }
