@@ -153,3 +153,14 @@ String times(int n) => switch (n) {
       >= 3 && <= 10 => tr('$n مرات', '$n times', '$n fois'),
       _ => tr('$n مرة', '$n times', '$n fois'),
     };
+
+String duration(double seconds) {
+  final m = (seconds / 60).round().clamp(1, 100000);
+  if (m < 60) return tr('$m د', '$m min', '$m min');
+  return tr('${m ~/ 60} س ${m % 60} د', '${m ~/ 60} h ${m % 60} min', '${m ~/ 60} h ${m % 60} min');
+}
+
+String distance(double km) {
+  final n = km.toStringAsFixed(km < 10 ? 1 : 0);
+  return tr('$n كلم', '$n km', '$n km');
+}

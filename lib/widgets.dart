@@ -221,3 +221,85 @@ class SpotPanel extends StatelessWidget {
         ),
       );
 }
+
+/// Ekhtiyar men l directions: l wa2et, l masefe, w iza 3laya 2ate3.
+class OptionRow extends StatelessWidget {
+  const OptionRow({super.key, required this.title, required this.length, required this.state,
+      required this.closed, required this.chosen, required this.onTap});
+  final String title, length, state;
+  final bool closed, chosen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        selected: chosen,
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            child: Row(spacing: 14, children: [
+              Icon(chosen ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: chosen ? Sign.accent : Sign.muted),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('$title: $length', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.4)),
+                  Text(state, style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+                ]),
+              ),
+              if (closed) CustomPaint(size: Size.square(30), painter: MarkPainter(Mark.closed)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Ta7did l wijhe aw no2tet l inti2al.
+class EndPanel extends StatelessWidget {
+  const EndPanel(
+      {super.key, required this.isStart, required this.busy, required this.onCancel, required this.onPlace});
+  final bool isStart, busy;
+  final VoidCallback onCancel;
+  final ValueChanged<bool> onPlace;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        elevation: 12,
+        color: Sign.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 14),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(isStart ? tr('من أين تنطلق؟', 'Where do you start?', "D'où partez-vous ?") : tr('إلى أين؟', 'Where to?', 'Où allez-vous ?'),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
+              Text(tr('ابحث عن المكان فوق، أو حرّك الخريطة حتى تصير العلامة فوقه.', 'Search for the place above, or move the map until the marker is on it.', 'Cherchez le lieu en haut, ou déplacez la carte pour placer le repère dessus.'), style: TextStyle(fontSize: 16, height: 1.6)),
+              SizedBox(height: 6),
+              Text(
+                  tr('لحساب الطريق نرسل نقطتي الانطلاق والوصول إلى خدمة OpenStreetMap الألمانية.', 'To work out the route we send your start and destination to the German OpenStreetMap service.', 'Pour calculer le trajet, le départ et la destination sont envoyés au service OpenStreetMap allemand.'),
+                  style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+              SizedBox(height: 14),
+              FilledButton(
+                  onPressed: busy ? null : () => onPlace(!isStart),
+                  child: Text(busy
+                      ? tr('جارٍ حساب الطريق', 'Working out the route', 'Calcul du trajet')
+                      : isStart
+                          ? tr('أنطلق من هنا', 'Start here', 'Partir d’ici')
+                          : tr('خذني من موقعي', 'Go from my location', 'Partir de ma position'))),
+              SizedBox(height: 10),
+              Row(spacing: 10, children: [
+                if (!isStart)
+                  Expanded(
+                    flex: 2,
+                    child: OutlinedButton(
+                        onPressed: busy ? null : () => onPlace(false),
+                        child: Text(tr('من مكان آخر', 'From another place', "D'un autre lieu"))),
+                  ),
+                Expanded(child: OutlinedButton(onPressed: onCancel, child: Text(tr('إلغاء', 'Cancel', 'Annuler')))),
+              ]),
+            ]),
+          ),
+        ),
+      );
+}

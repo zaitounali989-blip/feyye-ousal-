@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:feyye_ousal/directions.dart';
 import 'package:feyye_ousal/history.dart';
 import 'package:feyye_ousal/map_style.dart';
 import 'package:feyye_ousal/models.dart';
@@ -147,5 +148,68 @@ void main() {
     expect(layers.length, 2);
     expect(layers[0]['paint']['background-color'], '#1A222A');
     expect(layers[1]['layout']['text-field'][1], ['get', 'name:en']);
+  });
+
+  group('directions', () {
+    const Spot a = (lat: 33.80, lng: 35.50), b = (lat: 33.90, lng: 35.50);
+    RoadOption at(double lng, double seconds) => RoadOption([[33.80, lng], [33.90, lng]], seconds, 11);
+    Closure closure(double lng) => (lat: 33.85, lng: lng, road: [[[33.848, lng], [33.852, lng]]]);
+    Future<Directions> plan(List<Closure> closures, Ask ask) =>
+        Directions.plan(a, b, 'x', closures, ask: ask, pause: Duration.zero);
+
+    test('nothing closed: one question, usual route first', () async {
+      var asked = 0;
+      final d = await plan([closure(35.60)], (_, _, _) async {
+        asked++;
+        return [at(35.50, 600), at(35.52, 700)];
+      });
+      expect(asked, 1);
+      expect(d.options.map((o) => o.seconds), [600, 700]);
+    });
+    test('closed: goes around, then around the closure on the detour too', () async {
+      final sent = <int>[];
+      final d = await plan([closure(35.50), closure(35.52)], (_, _, avoid) async {
+        sent.add(avoid.length);
+        return switch (sent.length) { 1 => [at(35.50, 600)], 2 => [at(35.52, 700)], _ => [at(35.54, 800)] };
+      });
+      expect(sent.first, 0);
+      expect(sent[2], greaterThan(sent[1]));
+      expect(d.options.map((o) => o.seconds), [800, 600]);
+      expect(d.route.first[1], 35.54);
+    });
+    test('no way around: the closed route is still shown', () async {
+      final d = await plan([closure(35.50)],
+          (_, _, avoid) async => avoid.isEmpty ? [at(35.50, 600)] : throw NoRoute());
+      expect(d.options.length, 1);
+    });
+    test('a lane right beside the closed road is avoided too', () async {
+      // 0.0002 daraje = ~18 metr.
+      var asked = 0;
+      final d = await plan([closure(35.50)], (_, _, avoid) async {
+        asked++;
+        return [at(asked == 1 ? 35.50 : avoid.any((p) => p.lng == 35.5002) ? 35.52 : 35.5002, 600.0 + asked)];
+      });
+      expect(asked, 3);
+      expect(d.route.first[1], 35.52);
+    });
+    test('points to avoid: on the road, at most 50', () {
+      final few = Directions.avoidPoints([closure(35.50)]);
+      expect(few.length, inInclusiveRange(4, 7));
+      expect(few.every((p) => p.lng == 35.50), isTrue);
+      expect(Directions.thin(Directions.avoidPoints([for (var i = 0; i < 30; i++) closure(35.5 + i / 100)])).length, 50);
+    });
+    test('reads the server answer', () {
+      // [33.826, 35.493] w [33.827, 35.492], 6 arkam.
+      expect(Directions.decodeShape('_lqo_AogiubAo}@n}@'), [[33.826, 35.493], [33.827, 35.492]]);
+      final o = Directions.parse(jsonEncode({
+        'trip': {'legs': [{'shape': '_lqo_AogiubAo}@n}@'}], 'summary': {'time': 942.7, 'length': 5.6}},
+        'alternates': [
+          {'trip': {'legs': [{'shape': '_lqo_AogiubAo}@n}@'}], 'summary': {'time': 1172, 'length': 6}}},
+        ],
+      }));
+      expect(o.map((x) => x.km), [5.6, 6]);
+      expect(duration(o.first.seconds), '16 د');
+      expect(duration(4800), '1 س 20 د');
+    });
   });
 }

@@ -36,6 +36,9 @@ L bot bye2bal posts men hal channels bas. L filter (`backend/src/extract.js`) bi
 ## Zyedet TMC
 Ektob `backend/src/sources/tmc.js` bi nafs shakl `lbci.js`, w zido b `sources/index.js`. L app ma bta7tej update.
 
+## Directions
+`lib/directions.dart`: Valhalla taba3 FOSSGIS (free, bala key, talab wa7ad bel sene lal shakhes). Iza l tari2 l 3adiye ma2tou3a, mnes2al marra tenye ma3 `exclude_locations`. Iza kebret l app, lezem server khas.
+
 ## Lezem tna3ref
 - L RSS bya3te 3enwen w awwal l khabar bas. Iza l amaken mesh maktoubin fi, l app bi farje l khabar ma3 link, w ma bi khammen.
 - Shorout LBCI btemna3 l scraping w l esti3mel l tijare. Khod mouwaf2eton 2abl l nasher: support@lbcgroup.tv
