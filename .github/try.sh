@@ -1,6 +1,6 @@
-# L ta3rif, l splash, l icon, nos5a jdide, w bala internet. Ma byeb3at wala report.
-mkdir -p shots srv; echo '{"build": 999999, "version": "9.9.9"}' > srv/version.json
-python3 -m http.server 8000 -d srv >/dev/null 2>&1 &
+# L tanbih: bayt w shoghol, l zerr, w ba3da 2ate3 wehme w l app msakkar. L akhbar men server wehme.
+mkdir -p shots srv; echo '{"build": 1, "version": "0"}' > srv/version.json; python3 .github/fake-news.py empty > srv/closures.json
+python3 -m http.server 8000 -d srv >server.txt 2>&1 &
 P=com.feyyeousal.feyye_ousal
 s() { adb exec-out screencap -p > "shots/$1.png"; }
 start() { adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; }
@@ -13,19 +13,26 @@ for n in re.findall(r'<node [^>]*>',open('u.xml',encoding='utf8').read()):
         a,b,c,d=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()); print((a+c)//2,(b+d)//2); break
 E
   echo "tap $1 -> $(cat xy)"; [ -s xy ] && adb shell input tap $(cat xy); sleep 3; }
-adb shell settings put global hide_error_dialogs 1
+jobs_() { adb shell dumpsys jobscheduler | grep -oE "JOB #u0a[0-9]+/[0-9]+: [a-f0-9]+ [^ ]*$P[^ ]*" | grep -oE "/[0-9]+:" | tr -d '/:' | sort -u; }
+adb root; sleep 5; adb wait-for-device
+adb shell settings put global hide_error_dialogs 1; adb shell settings put global auto_time 0
 adb install app-release.apk; adb logcat -c
-start; for i in 1 2 3 4 5; do s 0-splash-$i; done
-sleep 25; s 1-intro
-tap 'التالي'; s 2-location; tap 'اسمح بالموقع'; s 3-permission
-adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; grep -q 'While using' u.xml && tap 'While using'
-s 4-trip; tap 'حدّد بيتك وعملك"'; sleep 25; s 5-pick-home; tap 'إلغاء'; sleep 6; s 6-map-update
-tap 'ليس الآن'; sleep 1; s 7-dismissed
-adb shell am force-stop $P; adb shell svc wifi disable; adb shell svc data disable; sleep 4
-start; sleep 25; s 8-offline
-adb shell svc wifi enable; adb shell svc data enable; sleep 45; s 9-back-online
-adb shell cmd uimode night yes; adb shell am force-stop $P; sleep 2
-start; for i in 1 2 3 4; do s a-splash-dark-$i; done; sleep 20; s b-dark
-adb shell input keyevent HOME; sleep 2; adb shell input swipe 540 1900 540 500 300; sleep 3; s c-icon
-adb logcat -d | grep -E "flutter|FATAL|AndroidRuntime" | tail -60 > shots/log.txt
+start; sleep 30; tap 'التالي'; tap 'ليس الآن'; tap 'حدّد بيتك وعملك"'; sleep 25
+adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; adb shell input tap 540 340; sleep 6; tap 'هذا بيتي'
+adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; adb shell input tap 540 340; sleep 6; tap 'هذا عملي'; sleep 12; s 1-trip
+adb shell input swipe 540 1700 540 900 300; sleep 3; tap 'نبّهني'; s 2-permission
+tap 'Allow"'; sleep 3; s 3-on; sleep 25
+echo "jobs: $(jobs_)"
+adb shell input keyevent HOME; sleep 2; adb shell am kill $P; sleep 3; echo "running: [$(adb shell pidof $P)]"
+python3 .github/fake-news.py closed > srv/closures.json
+adb shell date $(date -u -d '+16 min' +%m%d%H%M%Y.%S); sleep 3
+for j in $(jobs_); do echo "run $j"; adb shell cmd jobscheduler run -f $P $j; done
+sleep 40; adb shell dumpsys notification --noredact | grep -A25 "pkg=$P" | grep -E "android.title|android.text|channel" | head
+adb shell cmd statusbar expand-notifications; sleep 3; s 4-notification
+# Marra tenye: ma lezem y3id nafs l tanbih.
+adb shell date $(date -u -d '+33 min' +%m%d%H%M%Y.%S); for j in $(jobs_); do adb shell cmd jobscheduler run -f $P $j; done; sleep 25
+echo "notifications: $(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P")"
+tap 'قطع على طريقك'; sleep 25; s 5-opened
+cat server.txt | grep closures
+adb logcat -d | grep -E "flutter|FATAL|WM-|Workmanager" | tail -60 > shots/log.txt
 exit 0

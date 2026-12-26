@@ -12,6 +12,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'alerts.dart';
 import 'api.dart';
 import 'directions.dart';
 import 'history.dart';
@@ -54,6 +55,8 @@ class _MapPageState extends State<MapPage> {
   bool _failed = false, _offline = false, _fresh = false, _loading = false, _planning = false, _testMode = false;
   Timer? _timer, _retry;
   AppUpdate? _update;
+  bool _alerts = false;
+  late final AppLifecycleListener _life;
   Set<String> _seenMarks = {};
   _Picking _pick = _Picking.none;
   bool get _picking => _pick != _Picking.none;
@@ -93,7 +96,14 @@ class _MapPageState extends State<MapPage> {
       if (!mounted || t == null) return;
       setState(() => _trip = t);
       _draw();
+      _markSeen();
     });
+    // Kabset l tanbih btefta7 l app: lezem yfarje l jdid deghre.
+    _life = AppLifecycleListener(onResume: _refresh);
+    Alerts.isOn().then((on) {
+      if (mounted && on) setState(() => _alerts = true);
+    });
+    Alerts.resume().catchError((Object e) => debugPrint('alerts: $e'));
     if (settings.startTrip) {
       settings.startTrip = false;
       _pick = _Picking.home;
@@ -120,6 +130,30 @@ class _MapPageState extends State<MapPage> {
       _draw();
     } catch (e) {
       debugPrint('saved: $e');
+    }
+  }
+
+  /// Bas lamma l app 2eddem l shakhes: li shefo hon ma mnraje3 mnnabbeh 3anno.
+  void _markSeen() {
+    final trip = _trip, news = _news;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (trip == null || news == null || !_fresh || (state != null && state != AppLifecycleState.resumed)) return;
+    Alerts.markSeen(trip, news, _reports).catchError((Object e) => debugPrint('alerts: $e'));
+  }
+
+  Future<void> _setAlerts(bool on) async {
+    try {
+      if (on && !await Alerts.turnOn()) {
+        if (mounted) _say(tr('اسمح بالإشعارات من إعدادات الهاتف', 'Allow notifications in your phone settings', 'Autorisez les notifications dans les réglages du téléphone'));
+        return;
+      }
+      if (!on) await Alerts.turnOff();
+      if (!mounted) return;
+      setState(() => _alerts = on);
+      _markSeen();
+    } catch (e) {
+      debugPrint('alerts: $e');
+      if (mounted) _say(tr('تعذّر تشغيل التنبيه', 'Could not turn on alerts', "Impossible d'activer les alertes"));
     }
   }
 
@@ -202,6 +236,7 @@ class _MapPageState extends State<MapPage> {
 
   @override
   void dispose() {
+    _life.dispose();
     _timer?.cancel();
     _retry?.cancel();
     _tts.stop();
@@ -243,6 +278,7 @@ class _MapPageState extends State<MapPage> {
           _reports.where((r) => now.difference(r.lastAt) < const Duration(hours: 3)).toList();
     });
     _draw();
+    if (news != null) _markSeen();
     _retry?.cancel();
     if (_offline) _retry = Timer(const Duration(seconds: 20), _refresh);
     if (back) {
@@ -408,6 +444,7 @@ class _MapPageState extends State<MapPage> {
       });
       _draw();
       _showRoute(trip);
+      _markSeen();
       _say(trip.routes.length > 1
           ? tr('هل هذه طريقك؟ إن لم تكن، اضغط «طريق أخرى»', 'Is this your route? If not, tap “Other route”', 'Est-ce votre trajet ? Sinon, touchez « Autre trajet »')
           : tr('حُفظت طريقك', 'Route saved', 'Trajet enregistré'));
@@ -444,12 +481,14 @@ class _MapPageState extends State<MapPage> {
     _draw();
     _showRoute(trip);
     await trip.save();
+    _markSeen();
   }
 
   Future<void> _deleteTrip() async {
     setState(() => _trip = null);
     _draw();
     await Trip.clear();
+    if (_alerts) await _setAlerts(false);
   }
 
   // ---- Directions ----
@@ -1318,6 +1357,19 @@ class _MapPageState extends State<MapPage> {
           ),
         ]),
       ),
+      if (Alerts.supported)
+        SwitchListTile(
+          contentPadding: EdgeInsets.symmetric(horizontal: 20),
+          title: Text(tr('نبّهني إذا انقطعت', 'Alert me if it closes', 'M’alerter si elle est coupée'),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Sign.text)),
+          subtitle: Text(
+              tr('حتى لو كان التطبيق مغلقاً. نفحص كل ربع ساعة تقريباً، من 5 صباحاً حتى 11 ليلاً.',
+                  'Even when the app is closed. We check about every 15 minutes, 5 am to 11 pm.',
+                  "Même application fermée. Vérification environ toutes les 15 minutes, de 5 h à 23 h."),
+              style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+          value: _alerts,
+          onChanged: _setAlerts,
+        ),
       if (blocks.isEmpty)
         Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
