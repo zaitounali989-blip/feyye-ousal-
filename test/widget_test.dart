@@ -75,6 +75,8 @@ void main() {
     test('far away', () => expect(hitOn(route, lat: 33.85, lng: 35.53), isNull));
     test('no road shape', () {
       expect(hitOn(route, lat: 33.85, lng: 35.5005), Hit.onRoute);
+      // 3aleme b3ide ~110 metr, metel khalde.
+      expect(hitOn(route, lat: 33.85, lng: 35.5012), Hit.onRoute);
       expect(hitOn(route, lat: 33.85, lng: 35.504), Hit.near);
     });
     test('a whole city is never "on" the route', () =>
@@ -191,6 +193,11 @@ void main() {
       });
       expect(asked, 3);
       expect(d.route.first[1], 35.52);
+    });
+    test('a closure with no road shape is avoided on the road itself', () async {
+      final d = await plan([(lat: 33.85, lng: 35.5012, road: const [])], (_, _, avoid) async =>
+          [avoid.where((p) => p.lng == 35.50).length > 1 ? at(35.53, 900) : at(35.50, 600)]);
+      expect(d.options.map((o) => o.seconds), [900, 600]);
     });
     test('points to avoid: on the road, at most 50', () {
       final few = Directions.avoidPoints([closure(35.50)]);

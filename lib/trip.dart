@@ -106,6 +106,9 @@ class Trip {
 
 enum Hit { onRoute, near }
 
+/// Ade l 3aleme bala rasmet tari2 fiya tkoun b3ide 3an l tari2, bel metr.
+const loose = 150.0;
+
 /// Hal hal 2ate3 3a tari2 l shakhes?
 ///  - [Hit.onRoute]: l tari2 l ma2tou3a btemshe ma3 tari2o, aw l 3aleme 3laya.
 ///  - [Hit.near]: 2aribe, aw l khabar 3an manta2a kemle.
@@ -123,7 +126,8 @@ Hit? hitOn(List<List<double>> route,
 
   final center = toPath(lat, lng);
   if (isArea) return center < 2000 ? Hit.near : null;
-  if (road.isEmpty) return center < 80 ? Hit.onRoute : (center < 600 ? Hit.near : null);
+  // Bala rasme, l 3aleme ta2ribiye: 3aleme khalde b3ide ~110 metr 3an l autostrade.
+  if (road.isEmpty) return center < loose ? Hit.onRoute : (center < 600 ? Hit.near : null);
   // Ta2ato3 bas (jisr fo2 l tari2) mesh kefeye: lezem yemsho sawa shi 100 metr.
   if (center > 3000) return null;
   final shared = [

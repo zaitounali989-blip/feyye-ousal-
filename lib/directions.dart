@@ -91,7 +91,7 @@ class Directions {
     final closed = c.road.isEmpty
         ? [[c.lat, c.lng]]
         : [for (final l in c.road) ...densify(l, 15)];
-    final reach = c.road.isEmpty ? 80 : 35;
+    final reach = c.road.isEmpty ? loose : 35;
     final out = <List<List<double>>>[];
     var open = false;
     for (final p in densify(line, 10)) {

@@ -1,7 +1,8 @@
-name: Web preview
+name: Web
 on:
   push:
-    branches: [web]
+    branches: [main, web]
+    paths: ["lib/**", "web/**", "assets/**", "test/**", "pubspec.yaml", ".github/web-shots.py", ".github/workflows/web.yml"]
 permissions: { contents: write }
 jobs:
   web:
@@ -27,6 +28,13 @@ jobs:
           mkdir -p shots site && cp -r build/web "site/${{ github.event.repository.name }}"
           python3 -m http.server 8080 -d site >/dev/null 2>&1 &
           sleep 2; python3 .github/web-shots.py "http://localhost:8080/${{ github.event.repository.name }}/"
+      # L site: branch "gh-pages" (Settings > Pages > Deploy from a branch > gh-pages).
+      - name: Publish the site
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cd build/web && touch .nojekyll && git init -q -b gh-pages && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "site"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
       - name: Publish pictures to the web-shots branch
         if: always()
         run: |

@@ -39,6 +39,9 @@ Ektob `backend/src/sources/tmc.js` bi nafs shakl `lbci.js`, w zido b `sources/in
 ## Directions
 `lib/directions.dart`: Valhalla taba3 FOSSGIS (free, bala key, talab wa7ad bel sene lal shakhes). Iza l tari2 l 3adiye ma2tou3a, mnes2al marra tenye ma3 `exclude_locations`. Iza kebret l app, lezem server khas.
 
+## Web
+Nafs l code. `web.yml` byebni l site w bi jarrbo b Chrome (sowar b branch `web-shots`), w men `main` bi 7etto b branch `gh-pages`. Marra we7de: Settings > Pages > Deploy from a branch > `gh-pages`.
+
 ## Lezem tna3ref
 - L RSS bya3te 3enwen w awwal l khabar bas. Iza l amaken mesh maktoubin fi, l app bi farje l khabar ma3 link, w ma bi khammen.
 - Shorout LBCI btemna3 l scraping w l esti3mel l tijare. Khod mouwaf2eton 2abl l nasher: support@lbcgroup.tv
