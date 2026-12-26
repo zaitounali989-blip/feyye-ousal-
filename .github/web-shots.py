@@ -26,7 +26,7 @@ with sync_playwright() as p:
         g.mouse.click(x, 34); g.wait_for_timeout(1500)
         g.keyboard.type('Damour', delay=60); g.wait_for_timeout(6000); shot('3-search')
         g.mouse.click(x, 92); g.wait_for_timeout(6000); shot('4-found')
-        g.mouse.click(x, h - 102); g.wait_for_timeout(18000); shot('5-routes')
+        g.mouse.click(x, 222 if name == "wide" else h - 102); g.wait_for_timeout(18000); shot('5-routes')
         c.close()
     # L lawha lezem te7me l map ta7ta 3a kel ndafet shashe.
     for w, h, ratio in [(390, 844, 1), (390, 844, 3), (412, 915, 2.625), (700, 800, 1)]:
