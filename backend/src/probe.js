@@ -4,7 +4,7 @@ import { extract } from './extract.js';
 
 const UA = 'FeyyeOusal/0.13 (RSS reader; +https://github.com/zaitounali989-blip/feyye-ousal-)';
 const g = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ar&gl=LB&ceid=LB:ar`;
-const urls = [
+const urls = process.env.FULL !== "1" ? [] : [
   'https://www.aljadeed.tv/Rss/News/55/محليات/ar', 'https://www.aljadeed.tv/Rss/latest-news/ar', 'https://www.aljadeed.tv/Rss/NewsHighlights/ar',
   'https://www.naharnet.com/tags/lebanon/en/feed.atom', 'https://beirutnewscenter.com/feed/', 'https://beirutnewscenter.com/category/local-news/feed/',
   g('"قطع طريق" OR "قطع السير" OR "الطرقات المقطوعة" OR "التحكم المروري" when:1d'),
@@ -49,4 +49,15 @@ if (globalThis.process?.argv?.[1]?.endsWith('probe.js')) {
       if (r.ok) { console.log(`P>     robots: ${r.robots}`); console.log(`P>     first: ${r.sample.slice(0, 110)}`); for (const h of r.hits) console.log(`P>     * ${h}`); }
     }
   }
+}
+if (globalThis.process?.argv?.[1]?.endsWith('probe.js')) {
+  const ROADISH = /طريق|طرق|أوتو?ستراد|اوتو?ستراد|السير|جسر|نفق|road|highway/i;
+  for (const url of ['https://beirutnewscenter.com/feed/', 'https://www.aljadeed.tv/Rss/latest-news/ar', 'https://www.aljadeed.tv/Rss/News/55/x/ar', 'https://www.annahar.com/rss', 'https://www.almodon.com/rss', 'https://www.lebanonfiles.com/feed/', 'https://www.naharnet.com/tags/lebanon/en/feed.atom', 'https://www.lebanon24.com/Rss/News/23/x']) {
+    const { body } = await get(url); const j = parser.parse(body);
+    const items = [].concat(j?.rss?.channel?.item ?? j?.feed?.entry ?? []);
+    console.log(`P> ## ${url} keys=${Object.keys(items[0]).join(',')} link=${JSON.stringify(items[0].link)} guid=${JSON.stringify(items[0].guid)}`);
+    for (const i of items) { const t = txt(i.title), d = txt(i.description ?? i.summary); if (ROADISH.test(t) || (/center/.test(url) && ROADISH.test(d))) {
+      const only = extract({ title: t, text: '' }); console.log(`P> ${txt(i.pubDate ?? i.updated)} | ${t.slice(0, 170)} | ${only.hits.map((h) => `${h.place.id}:${h.status}`).join(',') || (only.general ? 'general' : '-')}${/center/.test(url) ? ` || ${d.slice(0, 160)}` : ''}`); } }
+  }
+  for (const u of ['https://news.google.com/robots.txt', 'https://www.annahar.com/robots.txt', 'https://www.almodon.com/robots.txt', 'https://www.lebanonfiles.com/robots.txt', 'https://www.naharnet.com/robots.txt']) { const { body } = await get(u); const all = body.split(/\n(?=user-agent)/i).find((b) => /user-agent:\s*\*/i.test(b)) ?? ''; console.log(`P> R ${u} ${all.replace(/\s*\n\s*/g, ' | ').slice(0, 900)}`); }
 }
