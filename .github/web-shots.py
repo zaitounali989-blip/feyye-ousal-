@@ -17,10 +17,10 @@ with sync_playwright() as p:
         g.goto(url); g.wait_for_timeout(25000); shot('1-start')
         # Bi lawha b ras l lawha: x men l yamin (3arabe).
         x = w - 160
-        g.mouse.click(x, 206); g.wait_for_timeout(5000); shot('2-pick')
-        g.mouse.click(x, 36); g.wait_for_timeout(1500)
-        g.keyboard.type('Khalde', delay=60); g.wait_for_timeout(6000); shot('3-search')
-        g.mouse.click(x, 100); g.wait_for_timeout(6000); shot('4-found')
-        g.mouse.click(x, h - 118); g.wait_for_timeout(18000); shot('5-routes')
+        g.mouse.click(x, 166); g.wait_for_timeout(5000); shot('2-pick')
+        g.mouse.click(x, 34); g.wait_for_timeout(1500)
+        g.keyboard.type('Choueifat', delay=60); g.wait_for_timeout(6000); shot('3-search')
+        g.mouse.click(x, 92); g.wait_for_timeout(6000); shot('4-found')
+        g.mouse.click(x, h - 102); g.wait_for_timeout(18000); shot('5-routes')
         c.close()
     log.close(); b.close()

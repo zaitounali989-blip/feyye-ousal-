@@ -367,19 +367,19 @@ class _MapPageState extends State<MapPage> {
 
   void _showRoute(Trip trip) => _fit(trip.route, bottom: .32);
 
-  /// Computer aw tablet: l lawha 3a janab, w l map 7adda.
+  /// Computer aw tablet: l lawha 3al yamin, w l map 7adda.
   bool get _wide => MediaQuery.sizeOf(context).width >= 760;
 
   void _fit(List<List<double>> route, {required double bottom}) {
-    final wide = _wide, rtl = Directionality.of(context) == TextDirection.rtl;
+    final wide = _wide;
     final lats = [for (final p in route) p[0]], lngs = [for (final p in route) p[1]];
     final height = MediaQuery.sizeOf(context).height;
     _map?.animateCamera(CameraUpdate.newLatLngBounds(
         LatLngBounds(
             southwest: LatLng(lats.reduce(min), lngs.reduce(min)),
             northeast: LatLng(lats.reduce(max), lngs.reduce(max))),
-        left: wide && !rtl ? 520 : 40,
-        right: wide && rtl ? 520 : 40,
+        left: 40,
+        right: wide ? 520 : 40,
         top: wide ? 60 : height * .34,
         bottom: wide ? 60 : height * bottom));
   }
@@ -1284,7 +1284,7 @@ class _MapPageState extends State<MapPage> {
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
     final style = _style;
-    final wide = _wide, rtl = Directionality.of(context) == TextDirection.rtl;
+    final wide = _wide;
     Widget side(AlignmentGeometry at, Widget child) => wide
         ? Align(alignment: at, child: SizedBox(width: 464, child: child))
         : child;
@@ -1344,7 +1344,7 @@ class _MapPageState extends State<MapPage> {
                   ),
                 ),
               ),
-            side(AlignmentDirectional.topStart, SafeArea(
+            side(Alignment.topRight, SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: PointerInterceptor(child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
@@ -1379,8 +1379,7 @@ class _MapPageState extends State<MapPage> {
             if (MediaQuery.viewInsetsOf(context).bottom == 0)
               Positioned(
                 // Shmel dayman: zerr ma3loumet l map 3al yamin.
-                left: wide && !rtl ? null : 12,
-                right: wide && !rtl ? 12 : null,
+                left: 12,
                 bottom: wide ? 48 : height * (_picking ? .36 : .26),
                 child: PointerInterceptor(child: FloatingActionButton.small(
                   tooltip: tr('موقعي', 'My location', 'Ma position'),
@@ -1397,7 +1396,7 @@ class _MapPageState extends State<MapPage> {
               SizedBox.shrink()
             else if (_picking)
               Align(
-                alignment: wide ? AlignmentDirectional.bottomStart : Alignment.bottomCenter,
+                alignment: wide ? Alignment.bottomRight : Alignment.bottomCenter,
                 child: SizedBox(width: wide ? 464 : null, child: PointerInterceptor(child: switch (_pick) {
                   _Picking.report => ReportPanel(
                       onCancel: () => setState(() => _pick = _Picking.none), onSend: _submit),
@@ -1414,7 +1413,7 @@ class _MapPageState extends State<MapPage> {
                 })),
               )
             else
-              side(AlignmentDirectional.bottomStart, DraggableScrollableSheet(
+              side(Alignment.bottomRight, DraggableScrollableSheet(
                 controller: _panel,
                 initialChildSize: .24,
                 minChildSize: .15,
