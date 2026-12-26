@@ -1,0 +1,56 @@
+phone debug: Injecting <script> tag. Using callback.
+phone log: myLocationRenderMode not available in web
+phone log: setAttributionButtonMargins not available in web
+phone warning: [.WebGL-0x247c00323400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+phone warning: [.WebGL-0x247c00323400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+phone warning: [.WebGL-0x247c00323400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+phone warning: [.WebGL-0x247c00323400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type string, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type string, but found null instead.
+phone warning: Expected value to be of type array<number, 2>, but found null instead.
+phone warning: Expected value to be of type string, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type array<number, 2>, but found null instead.
+phone warning: Expected value to be of type string, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Could not parse color from value 'null'
+phone warning: Could not parse color from value 'null'
+phone warning: Expected value to be of type number, but found null instead.
+phone warning: Expected value to be of type number, but found null instead.
+phone OVER DIV.#:auto > FLT-PLATFORM-VIEW.#flt-pv-0:auto > FLT-GLASS-PANE.#:auto > CANVAS.maplibregl-canvas#:auto > DIV.maplibregl-map#:auto > FLT-GLASS-PANE.#:auto
+wide debug: Injecting <script> tag. Using callback.
+wide log: myLocationRenderMode not available in web
+wide log: setAttributionButtonMargins not available in web
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type string, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type string, but found null instead.
+wide warning: Expected value to be of type array<number, 2>, but found null instead.
+wide warning: Expected value to be of type string, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type array<number, 2>, but found null instead.
+wide warning: Expected value to be of type string, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Could not parse color from value 'null'
+wide warning: Could not parse color from value 'null'
+wide warning: Expected value to be of type number, but found null instead.
+wide warning: Expected value to be of type number, but found null instead.
+wide OVER DIV.#:auto > FLT-PLATFORM-VIEW.#flt-pv-3:auto > FLT-GLASS-PANE.#:auto > FLUTTER-VIEW.#:auto > BODY.#:auto > HTML.#:auto
+check 390x844@1 OVER DIV.#:auto > FLT-PLATFORM-VIEW.#flt-pv-0:auto > FLT-GLASS-PANE.#:auto > CANVAS.maplibregl-canvas#:auto > DIV.maplibregl-map#:auto > FLT-GLASS-PANE.#:auto
+check 390x844@3 OVER DIV.#:auto > FLT-PLATFORM-VIEW.#flt-pv-0:auto > FLT-GLASS-PANE.#:auto > CANVAS.maplibregl-canvas#:auto > DIV.maplibregl-map#:auto > FLT-GLASS-PANE.#:auto
+check 412x915@2.625 OVER DIV.#:auto > FLT-PLATFORM-VIEW.#flt-pv-0:auto > FLT-GLASS-PANE.#:auto > CANVAS.maplibregl-canvas#:auto > DIV.maplibregl-map#:auto > FLT-GLASS-PANE.#:auto
+check 700x800@1 OVER DIV.#:auto > FLT-PLATFORM-VIEW.#flt-pv-0:auto > FLT-GLASS-PANE.#:auto > CANVAS.maplibregl-canvas#:auto > DIV.maplibregl-map#:auto > FLT-GLASS-PANE.#:auto
