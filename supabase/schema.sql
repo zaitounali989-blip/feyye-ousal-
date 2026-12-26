@@ -79,6 +79,8 @@ create function public.submit_report(p_lat double precision, p_lng double precis
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare rid bigint;
 begin
+  -- Report wara l tene, la ma yotla3o tnen la nafs l mawke3.
+  perform pg_advisory_xact_lock(7201720);
   if (select count(*) from public.votes where device_id = p_device and voted_at > now() - interval '1 hour') >= 10
      or (select count(*) from public.reports where created_at > now() - interval '1 hour') >= 500 then
     raise exception 'too many reports';
