@@ -22,7 +22,7 @@ adb shell settings put global hide_error_dialogs 1; adb shell settings put globa
 adb install app-release.apk; adb logcat -c
 start; sleep 30; tap 'التالي'; tap 'ليس الآن'; tap 'حدّد بيتك وعملك"'; sleep 25
 adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; adb shell input tap 540 340; sleep 6; tap 'هذا بيتي'
-adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; adb shell input tap 540 340; sleep 6; tap 'هذا عملي'; sleep 12; s 1-trip
+adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; s 1-hamra; adb shell input tap 540 340; sleep 6; tap 'هذا عملي'; sleep 12; s 1-trip
 adb shell input swipe 540 1700 540 900 300; sleep 3; tap 'نبّهني'; s 2-permission
 tap 'Allow"'; sleep 3; s 3-on; sleep 25
 echo "jobs: $(dump_ | head -5)"; adb shell dumpsys jobscheduler $P | grep -E "JOB |Service:|namespace" | head -12

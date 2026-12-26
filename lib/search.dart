@@ -23,9 +23,11 @@ class Place {
 /// L manate2 li esma metel l kelme bel awwal, ba3da l ma7allet, ba3da l be2e.
 List<Place> mergeFound(String text, List<Shop> shops, List<Place> streets) {
   final q = squash(text);
-  // "Khalde" bi raje3 "خلدة": l esem ma byetshebah, bas awwal natije hiye l manta2a.
-  final one = !text.trim().contains(' ') || !shops.any((s) => s.keys.any((k) => k.startsWith(q)));
-  bool area(Place p) => p.zoom < 16 && (squash(p.name).startsWith(q) || (one && identical(p, streets.first)));
+  // "Hamra" bi raje3 "الحمراء": l esem ma byetshebah, fa awwal manta2a btotla3 fo2,
+  // illa iza fi ma7al esmo bel zabet metel jemle ktir kelme ("spinneys saida").
+  final exact = text.trim().contains(' ') && shops.any((s) => s.keys.contains(q));
+  final top = exact ? null : streets.take(5).where((p) => p.zoom < 16).firstOrNull;
+  bool area(Place p) => p.zoom < 16 && (identical(p, top) || squash(p.name).startsWith(q));
   final mine = [for (final s in shops) Place(s.name, s.area, s.spot, 17, rough: s.rough, shop: true)];
   final out = <Place>[];
   for (final p in [...streets.where(area), ...mine, ...streets.where((p) => !area(p))]) {
@@ -120,12 +122,14 @@ class _PlaceSearchState extends State<PlaceSearch> {
     }
     setState(() => _busy = true);
     _wait = Timer(Duration(milliseconds: now ? 0 : 500), () async {
-      final shops = findShops(await loadShops(), q, near: widget.near?.call());
+      final shops = findShops(await loadShops(), q, near: widget.near?.call(), limit: 6);
       if (!mounted || turn != _turn) return;
-      // L ma7allet men l telephone, fa bi baynou fawran.
-      if (shops.isNotEmpty) setState(() => _found = mergeFound(q, shops, const []));
+      // Iza l internet bati2, bi baynou l ma7allet la7aloun. Ma mnesta3jel, la ma yetghayyar l tartib ta7et l osba3.
+      final slow = Timer(const Duration(seconds: 2), () {
+        if (mounted && turn == _turn && shops.isNotEmpty) setState(() => _found = mergeFound(q, shops, const []));
+      });
       try {
-        final found = mergeFound(q, shops, await searchPlaces(q));
+        final found = mergeFound(q, shops, await searchPlaces(q).whenComplete(slow.cancel));
         if (!mounted || turn != _turn) return;
         setState(() {
           _found = found;
@@ -135,7 +139,13 @@ class _PlaceSearchState extends State<PlaceSearch> {
       } catch (e) {
         debugPrint('search: $e');
         if (!mounted || turn != _turn) return;
-        if (shops.isNotEmpty) return setState(() => _busy = false);
+        if (shops.isNotEmpty) {
+          return setState(() {
+            _found = mergeFound(q, shops, const []);
+            _error = null;
+            _busy = false;
+          });
+        }
         setState(() {
           _found = null;
           _error = tr('تعذّر البحث. تأكد من الإنترنت، أو حرّك الخريطة بيدك', 'Search failed. Check your internet, or move the map by hand', 'Recherche impossible. Vérifiez internet ou déplacez la carte');

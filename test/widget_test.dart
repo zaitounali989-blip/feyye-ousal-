@@ -173,6 +173,10 @@ void main() {
       final shops = [Shop('Hamra Cafe', '', '', 'cafe', at, 1), Shop('Books', '', '', 'shop', at, 1)];
       final found = mergeFound('hamra', shops, [Place('Books', '', at, 16.5), Place('Hamra', '', at, 15)]);
       expect(found.map((p) => p.name), ['Hamra', 'Hamra Cafe', 'Books']);
+      final arabic = mergeFound('hamra', shops, [Place('Hamra Gardens', '', at, 16.5), Place('الحمراء', '', at, 15)]);
+      expect(arabic.first.name, 'الحمراء');
+      final exact = mergeFound('hamra cafe', shops, [Place('الحمراء', '', at, 15)]);
+      expect(exact.first.name, 'Hamra Cafe');
     });
   });
 
