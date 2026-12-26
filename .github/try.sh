@@ -36,6 +36,9 @@ adb shell cmd statusbar expand-notifications; sleep 3; s 4-notification
 adb shell date $(date -u -d '+33 min' +%m%d%H%M%Y.%S); run_; sleep 25
 echo "notifications: $(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P")"
 tap 'قطع على طريقك'; sleep 25; s 5-opened
+# Zerr l bayt: byes2al 3an l mawke3, w ba3da l tari2.
+adb emu geo fix 35.4955 33.8720; tap '"البيت"'; s 6-home-permission; tap 'While using'
+adb emu geo fix 35.4955 33.8720; sleep 25; s 7-home-route
 cat server.txt | grep closures
 adb logcat -d | grep -E "flutter|FATAL|WM-|Workmanager" | tail -60 > shots/log.txt
 exit 0

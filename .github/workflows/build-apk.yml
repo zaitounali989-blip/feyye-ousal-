@@ -61,7 +61,7 @@ jobs:
   # Men branch web bas: njarreb l APK 3a telephone wehme abel ma yenzal lal nes.
   try:
     needs: build
-    if: github.ref == 'refs/heads/web'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -80,7 +80,8 @@ jobs:
           script: bash .github/try.sh
       - name: Publish pictures to the try-shots branch
         if: always()
+        env: { SHOTS: "${{ github.ref_name == 'design' && 'design-try-shots' || 'try-shots' }}" }
         run: |
-          mkdir -p shots; cd shots && git init -q -b try-shots && git add -A
+          mkdir -p shots; cd shots && git init -q -b $SHOTS && git add -A
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "try screenshots"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" try-shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $SHOTS
