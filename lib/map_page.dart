@@ -1205,7 +1205,7 @@ class _MapPageState extends State<MapPage> {
   Widget _offlineTile() {
     final at = _news?.lastSuccessAt;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 8, 10),
+      padding: EdgeInsetsDirectional.fromSTEB(20, 0, 8, 10),
       child: Row(spacing: 14, children: [
         Icon(Icons.wifi_off, color: Sign.muted, size: 28),
         Expanded(
