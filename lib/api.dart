@@ -14,7 +14,19 @@ const _supabaseKey = String.fromEnvironment('SUPABASE_KEY');
 class Api {
   static bool get reportsEnabled => _supabaseUrl.isNotEmpty && _supabaseKey.isNotEmpty;
 
+  /// Supabase awwal (kel 10 d2aye2), w iza wa2fet mnerja3 la nesekhet GitHub.
   static Future<NewsData> news() async {
+    if (reportsEnabled) {
+      try {
+        final json = jsonDecode(await _rpc('get_news', const {}));
+        if (json is Map<String, dynamic>) {
+          final data = NewsData.fromJson(json);
+          if (!data.isStale(DateTime.now())) return data;
+        }
+      } catch (_) {
+        // Mnjarreb GitHub.
+      }
+    }
     if (_dataUrl.isEmpty) throw StateError('DATA_URL is missing');
     final res = await http.get(Uri.parse(_dataUrl)).timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}');
@@ -30,8 +42,19 @@ class Api {
         .toList();
   }
 
-  static Future<void> submit(double lat, double lng, String reason) async => _rpc(
-      'submit_report', {'p_lat': lat, 'p_lng': lng, 'p_reason': reason, 'p_device': await _deviceId()});
+  static Future<void> submit(double lat, double lng, String reason, RoadLines road) async =>
+      _rpc('submit_report', {
+        'p_lat': lat,
+        'p_lng': lng,
+        'p_reason': reason,
+        'p_device': await _deviceId(),
+        'p_road': [
+          for (final line in road)
+            [
+              for (final p in line) [for (final v in p) double.parse(v.toStringAsFixed(5))],
+            ],
+        ],
+      });
 
   static Future<void> vote(int id, {required bool closed}) async =>
       _rpc('vote_report', {'p_report': id, 'p_device': await _deviceId(), 'p_closed': closed});

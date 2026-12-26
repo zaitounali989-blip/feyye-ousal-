@@ -1,0 +1,5 @@
+// Supabase: bala Telegram, la2an l bot mesh mfa33al.
+import { lebanon24 } from './sources/lebanon24.js';
+import { janoubia } from './sources/janoubia.js';
+
+export const sources = [lebanon24, janoubia];

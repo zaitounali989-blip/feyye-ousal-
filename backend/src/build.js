@@ -1,8 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { extract } from './extract.js';
-
-let roads = {};
-try { roads = JSON.parse(readFileSync(new URL('./roads.json', import.meta.url), 'utf8')); } catch { /* bala khtout */ }
+import roads from './roads.js';
 
 const HOUR = 3600e3;
 export const CLOSED_TTL = 3 * HOUR;

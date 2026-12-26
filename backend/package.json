@@ -11,5 +11,8 @@
     "@mapbox/vector-tile": "^3.0.0",
     "fast-xml-parser": "^5.0.0",
     "pbf": "^5.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

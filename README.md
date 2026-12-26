@@ -12,10 +12,13 @@ Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS Lebanon24 w Janoubia + reports me
 4. Actions > **Build APK** > Run workflow. L APK byotla3 b Releases.
 5. Actions > **Check places** > Run workflow: bi 2aren l coordinates ma3 OpenStreetMap. Sala7 li janbon `!!` b `backend/src/places.js`.
 
-## Tef3il zerr l report (ekhtiyare)
-1. Project free 3a supabase.com, w naffez `supabase/schema.sql` b SQL Editor.
-2. GitHub > Settings > Secrets and variables > Actions > **Variables**: `SUPABASE_URL` w `SUPABASE_KEY` (l publishable/anon key, **mesh** l service_role).
-3. Sha88el Build APK marra tenye.
+## Supabase
+Project `feyye-ousal` (free, Frankfurt).
+- `supabase/schema.sql`: tables, functions w 7imeye.
+- `backend/src/edge.js` + `backend/build-edge.mjs`: l function `fetch-news`. pg_cron bi sha88ela kel 10 d2aye2.
+- L publishable key bel APK mesh serr: ma fi ye3mel shi gheir l functions l masmou7a.
+- GitHub Actions `Fetch news` byeb2a nesekhet e7tiyat iza Supabase wa2af.
+- Iza ghayyart l filter aw l amaken, lezem deploy jdid la `fetch-news`.
 
 ## Tajribe bala server
 Ekbos ayounet l mokhtabar 3a ras l app. L reports byeb2o 3a telephonak bas.

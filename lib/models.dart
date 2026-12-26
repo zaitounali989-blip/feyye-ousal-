@@ -85,7 +85,7 @@ class UserReport {
         reason = j['reason'] as String,
         confirmations = (j['confirmations'] as num).toInt(),
         lastAt = DateTime.parse(j['last_at'] as String),
-        road = const [],
+        road = _road(j['road']),
         isTest = false;
 
   final int id, confirmations;

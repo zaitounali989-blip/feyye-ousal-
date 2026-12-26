@@ -34,8 +34,8 @@ jobs:
       - run: >-
           flutter build apk --release --build-number=${{ github.run_number }}
           --dart-define=DATA_URL=https://raw.githubusercontent.com/${{ github.repository }}/data/closures.json
-          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
-          --dart-define=SUPABASE_KEY=${{ vars.SUPABASE_KEY }}
+          --dart-define=SUPABASE_URL=https://vvnnizqzldcgqsammyej.supabase.co
+          --dart-define=SUPABASE_KEY=sb_publishable_KxxH7-42AjTiXkHXC1wF6A_YIBZUzTP
       - name: Publish APK
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

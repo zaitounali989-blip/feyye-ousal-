@@ -12,7 +12,7 @@ jobs:
       - run: cd backend && npm ci && node src/build-roads.js
       - name: Commit when changed
         run: |
-          git add backend/src/roads.json
+          git add backend/src/roads.js
           git diff --cached --quiet && exit 0
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Update road shapes from OpenStreetMap"
           git pull -q --rebase && git push -q

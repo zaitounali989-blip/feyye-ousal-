@@ -14,6 +14,8 @@ for n in re.findall(r'<node [^>]*>',open('u.xml',encoding='utf8').read()):
 P
   echo "tap $1 -> $(cat xy)"; adb shell input tap $(cat xy); sleep 3; }
 sleep 40; tap 'Wait'; s 1-start
+# Wad3 l tajribe awwal: l test ma lezem yeb3at report 7a2i2e.
+tap 'وضع التجربة'
 tap 'بلّغ عن'
 sleep 6; tap 'احتجاج'; s 2-report
 tap 'بلّغ'; sleep 5; s 3-pin
