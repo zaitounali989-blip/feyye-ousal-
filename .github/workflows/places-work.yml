@@ -1,0 +1,12 @@
+name: Places work
+on: { push: { branches: [places] } }
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --prefix backend
+      - run: node backend/src/missed.js
