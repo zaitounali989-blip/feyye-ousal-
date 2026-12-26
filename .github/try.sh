@@ -13,7 +13,10 @@ for n in re.findall(r'<node [^>]*>',open('u.xml',encoding='utf8').read()):
         a,b,c,d=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()); print((a+c)//2,(b+d)//2); break
 E
   echo "tap $1 -> $(cat xy)"; [ -s xy ] && adb shell input tap $(cat xy); sleep 3; }
-jobs_() { adb shell dumpsys jobscheduler | grep -oE "JOB #u0a[0-9]+/[0-9]+: [a-f0-9]+ [^ ]*$P[^ ]*" | grep -oE "/[0-9]+:" | tr -d '/:' | sort -u; }
+dump_() { adb shell dumpsys jobscheduler | grep -E "JOB .*$P" | sort -u; }
+# L job hal2 b namespace: "JOB @androidx.work.systemjobscheduler@#u0a192/1: ..."
+run_() { (dump_ | grep -oE "u0a[0-9]+/[0-9]+" | cut -d/ -f2; seq 0 6) | sort -nu | while read j; do
+  echo "run $j: $(adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler $P $j </dev/null 2>&1 | tail -1) / $(adb shell cmd jobscheduler run -f $P $j </dev/null 2>&1 | tail -1)"; done; }
 adb root; sleep 5; adb wait-for-device
 adb shell settings put global hide_error_dialogs 1; adb shell settings put global auto_time 0
 adb install app-release.apk; adb logcat -c
@@ -22,15 +25,15 @@ adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; adb 
 adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; adb shell input tap 540 340; sleep 6; tap 'هذا عملي'; sleep 12; s 1-trip
 adb shell input swipe 540 1700 540 900 300; sleep 3; tap 'نبّهني'; s 2-permission
 tap 'Allow"'; sleep 3; s 3-on; sleep 25
-echo "jobs: $(jobs_)"
+echo "jobs: $(dump_ | head -5)"; adb shell dumpsys jobscheduler $P | grep -E "JOB |Service:|namespace" | head -12
 adb shell input keyevent HOME; sleep 2; adb shell am kill $P; sleep 3; echo "running: [$(adb shell pidof $P)]"
 python3 .github/fake-news.py closed > srv/closures.json
 adb shell date $(date -u -d '+16 min' +%m%d%H%M%Y.%S); sleep 3
-for j in $(jobs_); do echo "run $j"; adb shell cmd jobscheduler run -f $P $j; done
+run_
 sleep 40; adb shell dumpsys notification --noredact | grep -A25 "pkg=$P" | grep -E "android.title|android.text|channel" | head
 adb shell cmd statusbar expand-notifications; sleep 3; s 4-notification
 # Marra tenye: ma lezem y3id nafs l tanbih.
-adb shell date $(date -u -d '+33 min' +%m%d%H%M%Y.%S); for j in $(jobs_); do adb shell cmd jobscheduler run -f $P $j; done; sleep 25
+adb shell date $(date -u -d '+33 min' +%m%d%H%M%Y.%S); run_; sleep 25
 echo "notifications: $(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P")"
 tap 'قطع على طريقك'; sleep 25; s 5-opened
 cat server.txt | grep closures
