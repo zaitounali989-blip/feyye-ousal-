@@ -68,31 +68,21 @@ abstract final class Alerts {
     await Workmanager().cancelByUniqueName(_task);
   }
 
-  static List<RouteClosure> find(Trip trip, NewsData news, List<UserReport> reports) => [
+  static List<RouteClosure> find(Trip trip, NewsData news) => [
         for (final p in news.points)
           if (p.isClosed &&
               hitOn(trip.route, lat: p.lat, lng: p.lng, road: p.road, isArea: p.isArea) == Hit.onRoute)
             (key: 'n${p.id}', name: p.name, from: sourceName(p.source), at: p.publishedAt),
-        for (final r in reports)
-          if (r.isConfirmed &&
-              !r.isTest &&
-              hitOn(trip.route, lat: r.lat, lng: r.lng, road: r.road) == Hit.onRoute)
-            (
-              key: 'r${r.id}',
-              name: reasons[r.reason] ?? reasons['other']!,
-              from: tr('تبليغات الناس', 'User reports', 'Signalements'),
-              at: r.lastAt
-            ),
       ];
 
   /// Ma mnfayye2 7ada bel leil: l 2ate3 li byotla3 bel leil byousal tanbiho l se3a 5.
   static bool quiet(DateTime now) => now.hour < 5 || now.hour >= 23;
 
   /// Li shefo l shakhes b 3ayno bel app ma mnraje3 mnnabbeh 3anno.
-  static Future<void> markSeen(Trip trip, NewsData news, List<UserReport> reports) async {
+  static Future<void> markSeen(Trip trip, NewsData news) async {
     if (!await isOn()) return;
     await (await SharedPreferences.getInstance())
-        .setStringList(_seen, [for (final c in find(trip, news, reports)) c.key]);
+        .setStringList(_seen, [for (final c in find(trip, news)) c.key]);
   }
 
   static Future<void> check() async {
@@ -105,18 +95,10 @@ abstract final class Alerts {
     final news = await Api.news();
     if (news.isStale(DateTime.now())) return;
     final seen = {...?prefs.getStringList(_seen)};
-    var reports = const <UserReport>[];
-    var kept = const <String>[];
-    try {
-      reports = await Api.reports();
-    } catch (_) {
-      // Ma mnensa l tablighat li nabbahna 3anna.
-      kept = [for (final k in seen) if (k.startsWith('r')) k];
-    }
-    final closures = find(trip, news, reports);
+    final closures = find(trip, news);
     final fresh = [for (final c in closures) if (!seen.contains(c.key)) c];
     if (fresh.isNotEmpty) await _show(fresh);
-    await prefs.setStringList(_seen, {...kept, for (final c in closures) c.key}.toList());
+    await prefs.setStringList(_seen, [for (final c in closures) c.key]);
   }
 
   static Future<void> _show(List<RouteClosure> closures) async {

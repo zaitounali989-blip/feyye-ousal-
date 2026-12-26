@@ -132,9 +132,9 @@ class _HistoryPageState extends State<HistoryPage> {
                       child: Text(
                           [
                             tr(
-                                'من الأخبار فقط، وقد يفوتها قطع أو إعادة فتح. لا يشمل تبليغات الناس.',
-                                'From news only, so some closures and reopenings are missing. User reports are not included.',
-                                "D'après la presse seulement : des coupures et réouvertures manquent. Sans les signalements des utilisateurs."),
+                                'من الأخبار فقط، وقد يفوتها قطع أو إعادة فتح.',
+                                'From news only, so some closures and reopenings are missing.',
+                                "D'après la presse seulement : des coupures et réouvertures manquent."),
                             if (data.since case final s?)
                               tr('يبدأ الأرشيف من ${_day(s)}/${s.year}.',
                                   'The archive starts on ${_day(s)}/${s.year}.',
@@ -226,7 +226,7 @@ class _HistoryPageState extends State<HistoryPage> {
         : tr('خبر القطع $from، ولا خبر عن فتحها', 'Closed $from, no news of reopening',
             'Coupée $from, pas de réouverture annoncée');
     return RoadRow(
-      mark: e.openedAt != null ? Mark.open : (recent ? Mark.closed : Mark.pending),
+      mark: e.openedAt != null ? Mark.open : (recent ? Mark.closed : Mark.near),
       title: title,
       subtitle: '$state. ${sourceName(e.source)}',
       onTap: () => widget.onOpen(e.url),

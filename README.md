@@ -1,6 +1,6 @@
 # فيي أوصل؟ / Feyye Ousal?
 
-Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS Lebanon24 w Janoubia + reports men l nes. Telegram bot jehez, ekhtiyare.
+Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS Lebanon24 w Janoubia. Kello automatic, bala tabligh manual. Telegram bot jehez, ekhtiyare.
 
     RSS -> backend (GitHub Actions) -> closures.json (branch "data") -> app
     Users    -> Supabase ------------------------------------------------> app
@@ -21,7 +21,6 @@ Project `feyye-ousal` (free, Frankfurt).
 - Iza ghayyart l filter aw l amaken, lezem deploy jdid la `fetch-news`.
 
 ## Tajribe bala server
-Ekbos ayounet l mokhtabar 3a ras l app. L reports byeb2o 3a telephonak bas.
 Actions > **Screenshot test** bi jarreb l APK 3a emulator w bi khazzen sowar.
 
 ## Telegram bot
@@ -45,5 +44,5 @@ Nafs l code. `web.yml` byebni l site w bi jarrbo b Chrome (sowar b branch `web-s
 ## Lezem tna3ref
 - L RSS bya3te 3enwen w awwal l khabar bas. Iza l amaken mesh maktoubin fi, l app bi farje l khabar ma3 link, w ma bi khammen.
 - Shorout LBCI btemna3 l scraping w l esti3mel l tijare. Khod mouwaf2eton 2abl l nasher: support@lbcgroup.tv
-- L device ID byen3amal 3al telephone, fa 7ada techni fi yzawwer votes. 2abl nasher kbir, zid Supabase Auth aw App Check.
+- L reports taba3 l nes nshalo men l app (0.13.0). L tables w l functions ba3don b Supabase la ajel l nosakh l adime.
 - L APK mawke3 b debug key, lal tajribe bas. Google Play baddo key khas.

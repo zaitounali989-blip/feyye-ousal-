@@ -4,7 +4,7 @@ import 'models.dart';
 import 'settings.dart';
 import 'theme.dart';
 
-/// Zerr zghir fo2 l map: bayt, shoghol, tabligh.
+/// Zerr zghir fo2 l map: bayt aw shoghol.
 class MapChip extends StatelessWidget {
   const MapChip({super.key, required this.icon, required this.label, required this.onTap, this.color});
   final IconData icon;
@@ -60,7 +60,7 @@ class ClosedNote extends StatelessWidget {
       );
 }
 
-enum Mark { closed, open, pending }
+enum Mark { closed, open, near }
 
 /// Nafs l rmouz 3al map w bel list.
 class MarkPainter extends CustomPainter {
@@ -79,7 +79,7 @@ class MarkPainter extends CustomPainter {
           ..color = switch (mark) {
             Mark.closed => Sign.red,
             Mark.open => Sign.green,
-            Mark.pending => Sign.amber,
+            Mark.near => Sign.amber,
           });
     switch (mark) {
       case Mark.closed:
@@ -99,7 +99,7 @@ class MarkPainter extends CustomPainter {
               ..strokeWidth = r * .22
               ..strokeCap = StrokeCap.round
               ..strokeJoin = StrokeJoin.round);
-      case Mark.pending:
+      case Mark.near:
         final ink = Paint()..color = Sign.ink;
         canvas.drawRRect(
             RRect.fromRectAndRadius(
@@ -136,74 +136,6 @@ class RoadRow extends StatelessWidget {
               ]),
             ),
           ]),
-        ),
-      );
-}
-
-/// Ekhtiyar l sabab ba3d ma y7ott l dabbous 3al tari2.
-class ReportPanel extends StatefulWidget {
-  const ReportPanel({super.key, required this.onCancel, required this.onSend});
-  final VoidCallback onCancel;
-  final Future<void> Function(String reason) onSend;
-
-  @override
-  State<ReportPanel> createState() => _ReportPanelState();
-}
-
-class _ReportPanelState extends State<ReportPanel> {
-  String? _reason;
-  bool _sending = false;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        elevation: 12,
-        color: Sign.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 18, 20, 14),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(tr('حرّك الخريطة حتى تصير العلامة على الطريق', 'Move the map until the marker is on the road', "Déplacez la carte jusqu'à placer le repère sur la route"),
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.4)),
-              SizedBox(height: 14),
-              Wrap(spacing: 8, runSpacing: 4, children: [
-                for (final e in reasons.entries)
-                  ChoiceChip(
-                    label: Text(e.value),
-                    selected: _reason == e.key,
-                    showCheckmark: false,
-                    labelStyle: TextStyle(
-                        fontFamily: 'Plex',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: _reason == e.key ? Colors.white : Sign.text),
-                    selectedColor: Sign.button,
-                    backgroundColor: Sign.surface,
-                    side: BorderSide(color: _reason == e.key ? Sign.button : Sign.muted),
-                    onSelected: (_) => setState(() => _reason = e.key),
-                  ),
-              ]),
-              SizedBox(height: 14),
-              Row(spacing: 10, children: [
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Sign.red),
-                    onPressed: _reason == null || _sending
-                        ? null
-                        : () async {
-                            setState(() => _sending = true);
-                            await widget.onSend(_reason!);
-                            if (mounted) setState(() => _sending = false);
-                          },
-                    child: Text(_reason == null ? tr('اختر السبب', 'Choose a reason', 'Choisissez la raison') : tr('بلّغ', 'Report', 'Signaler')),
-                  ),
-                ),
-                Expanded(child: OutlinedButton(onPressed: widget.onCancel, child: Text(tr('إلغاء', 'Cancel', 'Annuler')))),
-              ]),
-            ]),
-          ),
         ),
       );
 }

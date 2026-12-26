@@ -16,9 +16,7 @@ P
 sleep 40
 adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q 'responding' && tap 'Wait'
 s 1-start
-# Wad3 l tajribe awwal: l test ma lezem yeb3at report 7a2i2e.
-tap 'الإعدادات'; s 1a-settings; tap 'وضع التجربة'; sleep 2
-adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q 'هاتفك فقط' || { echo 'test mode is off, stopping'; exit 0; }
+tap 'الإعدادات'; s 1a-settings; adb shell input keyevent BACK; sleep 2
 tap 'ملخص اليوم'; sleep 4; s 2-today; tap '7 أيام'; sleep 2; s 3-week
 adb shell input keyevent BACK; sleep 2
 tap 'حدّد بيتك'; sleep 3

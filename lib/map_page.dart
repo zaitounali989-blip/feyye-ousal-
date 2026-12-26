@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -29,10 +28,10 @@ import 'widgets.dart';
 TextDirection _direction(String s) =>
     RegExp(r'[\u0600-\u06FF]').hasMatch(s) ? TextDirection.rtl : TextDirection.ltr;
 
-enum _Picking { none, report, home, work, to, from }
+enum _Picking { none, home, work, to, from }
 
 /// 2ate3 3a tari2 l shakhes aw 2arib menno.
-typedef _Block = ({Hit hit, bool sure, String name, String when, Object item, VoidCallback open});
+typedef _Block = ({Hit hit, String name, String when, Object item, VoidCallback open});
 
 const _appLink =
     'https://github.com/zaitounali989-blip/feyye-ousal-/releases/download/latest/feyye-ousal.apk';
@@ -49,10 +48,7 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> {
   NewsData? _news;
-  List<UserReport> _reports = [];
-  final List<UserReport> _tests = [];
-  int _testId = 0;
-  bool _failed = false, _offline = false, _fresh = false, _loading = false, _planning = false, _testMode = false;
+  bool _failed = false, _offline = false, _fresh = false, _loading = false, _planning = false;
   Timer? _timer, _retry;
   AppUpdate? _update;
   bool _alerts = false;
@@ -82,10 +78,8 @@ class _MapPageState extends State<MapPage> {
   bool _speaking = false;
   MapLibreMapController? _map;
   bool _styleReady = false;
-  List<String> _roadLayers = [];
   Future<void> _drawing = Future.value();
   List<NewsPoint> _shownPoints = [];
-  List<UserReport> _shownReports = [];
 
   @override
   void initState() {
@@ -125,11 +119,10 @@ class _MapPageState extends State<MapPage> {
   /// Awwal shi l akhbar l ma7fouza, w ba3da l jdide bas tousal.
   Future<void> _showSaved() async {
     try {
-      final (news, reports) = await Api.saved();
+      final news = await Api.saved();
       if (!mounted || _fresh) return;
       setState(() {
         _news ??= news;
-        if (_reports.isEmpty) _reports = reports;
       });
       _draw();
     } catch (e) {
@@ -142,7 +135,7 @@ class _MapPageState extends State<MapPage> {
     final trip = _trip, news = _news;
     final state = WidgetsBinding.instance.lifecycleState;
     if (trip == null || news == null || !_fresh || (state != null && state != AppLifecycleState.resumed)) return;
-    Alerts.markSeen(trip, news, _reports).catchError((Object e) => debugPrint('alerts: $e'));
+    Alerts.markSeen(trip, news).catchError((Object e) => debugPrint('alerts: $e'));
   }
 
   Future<void> _setAlerts(bool on) async {
@@ -254,32 +247,22 @@ class _MapPageState extends State<MapPage> {
     if (_loading) return;
     setState(() => _loading = true);
     NewsData? news;
-    List<UserReport>? reports;
-    var failed = false, offline = 0;
+    var failed = false, offline = false;
     try {
       news = await Api.news();
     } catch (e) {
       debugPrint('news: $e');
       failed = true;
-      if (isOffline(e)) offline++;
-    }
-    try {
-      reports = await Api.reports();
-    } catch (e) {
-      failed = true;
-      if (isOffline(e)) offline++;
+      offline = isOffline(e);
     }
     if (!mounted) return;
-    final back = _offline && offline < 2;
-    final now = DateTime.now();
+    final back = _offline && !offline;
     setState(() {
       _loading = false;
       _failed = failed;
-      _offline = offline == 2;
+      _offline = offline;
       _fresh = _fresh || news != null;
       _news = news ?? _news;
-      _reports = reports ??
-          _reports.where((r) => now.difference(r.lastAt) < const Duration(hours: 3)).toList();
     });
     _draw();
     if (news != null) _markSeen();
@@ -315,24 +298,7 @@ class _MapPageState extends State<MapPage> {
     if (!ok && mounted) _say(tr('تعذّر فتح الرابط', 'Could not open the link', "Impossible d'ouvrir le lien"));
   }
 
-  // ---- Reports ----
-
-  void _toggleTest() {
-    setState(() {
-      _testMode = !_testMode;
-      _pick = _Picking.none;
-      if (!_testMode) _tests.clear();
-    });
-    _draw();
-  }
-
-  void _startReport() {
-    setState(() {
-      if (!Api.reportsEnabled) _testMode = true;
-      _pick = _Picking.report;
-    });
-    _zoomForPicking();
-  }
+  // ---- Location ----
 
   /// Bas ykbos l zerr. L mawke3 byeb2a 3al telephone.
   Future<void> _locate() async {
@@ -382,37 +348,6 @@ class _MapPageState extends State<MapPage> {
   void _zoomForPicking() {
     final zoom = _map?.cameraPosition?.zoom ?? 0;
     if (zoom < 14.5) _map?.animateCamera(CameraUpdate.zoomTo(14.5));
-  }
-
-  Future<void> _submit(String reason) async {
-    final target = _map?.cameraPosition?.target;
-    if (target == null) return _say(tr('انتظر حتى تظهر الخريطة', 'Wait for the map to appear', "Attendez l'affichage de la carte"));
-    final (at, road) = await _snap(target);
-    if (!mounted) return;
-    if (_testMode) {
-      setState(() {
-        _pick = _Picking.none;
-        _tests.add(UserReport.test(
-            id: --_testId, lat: at.latitude, lng: at.longitude, reason: reason, road: road));
-      });
-      _draw();
-      HapticFeedback.mediumImpact();
-      _say(tr('تجربة على هاتفك فقط. اضغط على العلامة لتأكيدها', 'A test on your phone only. Tap the sign to confirm it', 'Un essai sur votre téléphone. Touchez le panneau pour confirmer'));
-      return;
-    }
-    setState(() => _pick = _Picking.none);
-    await _send(() => Api.submit(at.latitude, at.longitude, reason, road), tr('شكراً، وصل التبليغ', 'Thank you, report sent', 'Merci, signalement envoyé'));
-  }
-
-  Future<void> _send(Future<void> Function() action, String done) async {
-    try {
-      await action();
-      HapticFeedback.mediumImpact();
-      if (mounted) _say(done);
-      await _refresh();
-    } catch (_) {
-      if (mounted) _say(tr('لم يصل التبليغ. تأكد من الإنترنت وحاول مجدداً', 'The report was not sent. Check your internet and try again', "Le signalement n'est pas parti. Vérifiez internet et réessayez"));
-    }
   }
 
   // ---- Trip ----
@@ -510,12 +445,9 @@ class _MapPageState extends State<MapPage> {
     _draw();
   }
 
-  /// L 2ate3 l akid bas. L tabligh gher l m2akkad mnenabbeh 3anno, w ma mnghayyer l tari2 la ajlo.
   List<Closure> get _closures => [
         for (final p in _points)
           if (p.isClosed && !p.isArea) (lat: p.lat, lng: p.lng, road: p.road),
-        for (final r in [..._reports, ..._tests])
-          if (r.isConfirmed) (lat: r.lat, lng: r.lng, road: r.road),
       ];
 
   Future<void> _placeEnd({required bool fromMe}) async {
@@ -623,22 +555,9 @@ class _MapPageState extends State<MapPage> {
     final out = <_Block>[];
     for (final p in _points.where((p) => p.isClosed)) {
       final hit = hitOn(route, lat: p.lat, lng: p.lng, road: p.road, isArea: p.isArea);
-      if (hit != null) out.add((hit: hit, sure: true, name: p.name, when: '${sourceName(p.source)}$sep${timeAgo(p.publishedAt)}', item: p, open: () => _showPoint(p)));
+      if (hit != null) out.add((hit: hit, name: p.name, when: '${sourceName(p.source)}$sep${timeAgo(p.publishedAt)}', item: p, open: () => _showPoint(p)));
     }
-    for (final r in [..._reports, ..._tests]) {
-      final hit = hitOn(route, lat: r.lat, lng: r.lng, road: r.road);
-      if (hit != null) {
-        out.add((
-          hit: hit,
-          sure: r.isConfirmed,
-          name: closedBecause(r.reason),
-          when: '${r.isTest ? '${tr('تجربة', 'Test', 'Essai')}$sep' : ''}${_confirmations(r)}$sep${timeAgo(r.lastAt)}',
-          item: r,
-          open: () => _showReport(r)
-        ));
-      }
-    }
-    int rank(_Block b) => (b.hit == Hit.onRoute ? 0 : 2) + (b.sure ? 0 : 1);
+    int rank(_Block b) => b.hit == Hit.onRoute ? 0 : 1;
     return out..sort((a, b) => rank(a).compareTo(rank(b)));
   }
 
@@ -672,68 +591,11 @@ class _MapPageState extends State<MapPage> {
   Widget _shareButton(VoidCallback onPressed) => OutlinedButton.icon(
       onPressed: onPressed, icon: Icon(Icons.share), label: Text(tr('أرسل على واتساب', 'Send on WhatsApp', 'Envoyer sur WhatsApp')));
 
-  /// A2rab tari2 3al map la hal no2ta, w shi 300 metr menno men kel jehe.
-  Future<(LatLng, RoadLines)> _snap(LatLng at) async {
-    final map = _map;
-    if (map == null || _roadLayers.isEmpty) return (at, const <List<List<double>>>[]);
-    try {
-      final p = await map.toScreenLocation(at);
-      if (!mounted) return (at, const <List<List<double>>>[]);
-      // L browser bye7seb bel CSS pixels.
-      final side = 56 * (kIsWeb ? 1.0 : MediaQuery.devicePixelRatioOf(context));
-      final found = await map.queryRenderedFeaturesInRect(
-          Rect.fromCenter(center: Offset(p.x.toDouble(), p.y.toDouble()), width: side, height: side),
-          _roadLayers,
-          null);
-      List<List<double>>? best;
-      LatLng center = at;
-      var nearest = 120.0;
-      for (final raw in found) {
-        final feature = (raw is String ? jsonDecode(raw) : raw) as Map;
-        final geometry = feature['geometry'] as Map;
-        final coordinates = geometry['coordinates'] as List;
-        final lines = switch (geometry['type']) {
-          'LineString' => [coordinates],
-          'MultiLineString' => coordinates.cast<List>(),
-          _ => const <List>[],
-        };
-        for (final line in lines) {
-          final pts = densify([
-            for (final c in line.cast<List>()) [(c[1] as num).toDouble(), (c[0] as num).toDouble()],
-          ], 15);
-          for (final q in pts) {
-            final d = metersBetween(at.latitude, at.longitude, q[0], q[1]);
-            if (d < nearest) {
-              nearest = d;
-              best = pts;
-              center = LatLng(q[0], q[1]);
-            }
-          }
-        }
-      }
-      if (best == null) return (at, const <List<List<double>>>[]);
-      final near = best
-          .where((q) => metersBetween(center.latitude, center.longitude, q[0], q[1]) < 300)
-          .toList();
-      return (center, near.length > 1 ? [near] : const <List<List<double>>>[]);
-    } catch (e) {
-      debugPrint('snap: $e');
-      return (at, const <List<List<double>>>[]);
-    }
-  }
-
   // ---- Map ----
 
   Future<void> _onStyleLoaded() async {
     final map = _map;
     if (map == null) return;
-    final ids = (await map.getLayerIds()).cast<String>();
-    _roadLayers = [
-      for (final id in ids)
-        if (RegExp('^(road|bridge|tunnel)_').hasMatch(id) &&
-            !RegExp('casing|rail|path|area|one_way|link').hasMatch(id))
-          id,
-    ];
     if (!mounted) return;
     final ratio = MediaQuery.devicePixelRatioOf(context);
     for (final mark in Mark.values) {
@@ -792,8 +654,6 @@ class _MapPageState extends State<MapPage> {
     return data!.buffer.asUint8List();
   }
 
-  Mark _markOf(UserReport r) => r.isConfirmed ? Mark.closed : Mark.pending;
-
   void _draw() {
     _drawing = _drawing.then((_) => _drawNow()).catchError((Object e) => debugPrint('draw: $e'));
   }
@@ -802,7 +662,6 @@ class _MapPageState extends State<MapPage> {
     final map = _map;
     if (map == null || !_styleReady || !mounted) return;
     _shownPoints = _points;
-    _shownReports = [..._reports, ..._tests];
     // 3al web, l soura btotla3 b 7ajma l kemil iza ma sagharneha.
     final iconSize = kIsWeb ? 1 / MediaQuery.devicePixelRatioOf(context) : 1.0;
     final symbols = <SymbolOptions>[];
@@ -827,7 +686,7 @@ class _MapPageState extends State<MapPage> {
             geometry: geometry, lineColor: widget.dark ? '#151C23' : '#FFFFFF', lineWidth: 12, lineJoin: 'round'));
         lines.add(LineOptions(
             geometry: geometry,
-            lineColor: mark == Mark.closed ? '#C9201C' : '#F2A900',
+            lineColor: '#C9201C',
             lineWidth: 7,
             lineJoin: 'round'));
       }
@@ -835,9 +694,6 @@ class _MapPageState extends State<MapPage> {
 
     for (final (i, p) in _shownPoints.indexed) {
       add(p.lat, p.lng, p.isClosed ? Mark.closed : Mark.open, p.road, 'news', i);
-    }
-    for (final (i, r) in _shownReports.indexed) {
-      add(r.lat, r.lng, _markOf(r), r.road, 'report', i);
     }
     final dirs = _dirs;
     final trip = dirs == null ? _trip : null;
@@ -899,11 +755,7 @@ class _MapPageState extends State<MapPage> {
     if (_picking || ModalRoute.of(context)?.isCurrent == false) return;
     final index = (symbol.data?['index'] as num?)?.toInt();
     if (index == null) return;
-    if (symbol.data?['kind'] == 'news') {
-      if (index < _shownPoints.length) _showPoint(_shownPoints[index]);
-    } else if (index < _shownReports.length) {
-      _showReport(_shownReports[index]);
-    }
+    if (index < _shownPoints.length) _showPoint(_shownPoints[index]);
   }
 
   void _goTo(double lat, double lng, VoidCallback then) {
@@ -979,71 +831,13 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  void _showReport(UserReport r) {
-    void vote(bool closed) {
-      Navigator.pop(context);
-      if (r.isTest) {
-        setState(() {
-          final i = _tests.indexWhere((t) => t.id == r.id);
-          if (i < 0) return;
-          if (closed) {
-            _tests[i] = r.confirmedOnceMore();
-          } else {
-            _tests.removeAt(i);
-          }
-        });
-        _draw();
-        return;
-      }
-      // B wad3 l tajribe ma byetla3 shi 3al server.
-      if (_testMode) {
-        _say(tr('هذا تبليغ حقيقي. أوقف وضع التجربة لتؤكده', 'This is a real report. Turn off test mode to confirm it', 'Signalement réel. Désactivez le mode test pour le confirmer'));
-        return;
-      }
-      _send(() => Api.vote(r.id, closed: closed), tr('شكراً على التأكيد', 'Thank you for confirming', 'Merci pour la confirmation'));
-    }
-
-    _sheet(
-      _markOf(r),
-      closedBecause(r.reason),
-      '${_confirmations(r)}$sep${timeAgo(r.lastAt)}',
-      [
-        if (r.isTest)
-          Text(tr('تجربة: كل ضغطة تأكيد تُحسب كشخص جديد.', 'Test: each tap counts as a new person.', 'Essai : chaque appui compte comme une nouvelle personne.'),
-              style: TextStyle(fontSize: 14, color: Sign.muted)),
-        Row(spacing: 10, children: [
-          Expanded(
-              child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: Sign.red),
-                  onPressed: () => vote(true),
-                  child: Text(tr('ما زالت مقطوعة', 'Still closed', 'Toujours coupée')))),
-          Expanded(
-              child: OutlinedButton(onPressed: () => vote(false), child: Text(tr('فُتحت', 'Reopened', 'Rouverte')))),
-        ]),
-        if (!r.isTest)
-          _shareButton(() => _whatsApp(
-              '${r.isConfirmed ? '🔴' : '🟡'} ${closedBecause(r.reason)}',
-              _confirmations(r),
-              r.lastAt,
-              r.lat,
-              r.lng)),
-      ],
-    );
-  }
-
-  String _confirmations(UserReport r) =>
-      r.isConfirmed
-          ? tr('أكّدها ${r.confirmations} أشخاص', 'Confirmed by ${r.confirmations} people', 'Confirmée par ${r.confirmations} personnes')
-          : tr('غير مؤكدة (${r.confirmations} من 3)', 'Unconfirmed (${r.confirmations} of 3)', 'Non confirmée (${r.confirmations} sur 3)');
-
   // ---- UI ----
 
   /// Li mbayyan 3al lawha w li byen2al bel sawt.
   ({Color color, String title, String? detail}) _answer() {
     final now = DateTime.now();
     final news = _news;
-    final closed = _points.where((p) => p.isClosed).length +
-        [..._reports, ..._tests].where((r) => r.isConfirmed).length;
+    final closed = _points.where((p) => p.isClosed).length;
     final checked = news?.lastSuccessAt == null ? null : tr('آخر فحص ${timeAgo(news!.lastSuccessAt!, now)}', 'Checked ${timeAgo(news.lastSuccessAt!, now)}', 'Vérifié ${timeAgo(news.lastSuccessAt!, now)}');
     // Ma mn2oul "salke" abadan: 3adam wjoud khabar mesh ya3ne tari2 mafto7a.
     final (Color color, String title, String? detail) = closed > 0
@@ -1068,7 +862,7 @@ class _MapPageState extends State<MapPage> {
       padding: EdgeInsetsDirectional.fromSTEB(20, 0, 8, 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (color == _warn) ...[
-          CustomPaint(size: Size.square(30), painter: MarkPainter(Mark.pending)),
+          CustomPaint(size: Size.square(30), painter: MarkPainter(Mark.near)),
           SizedBox(width: 12),
         ],
         Expanded(
@@ -1110,11 +904,6 @@ class _MapPageState extends State<MapPage> {
           icon: Icons.work_outline,
           label: work,
           onTap: trip == null ? _startTrip : () => _goSaved(trip.work, work)),
-      MapChip(
-          icon: Icons.report_outlined,
-          color: Sign.dark ? const Color(0xFFFF8A80) : Sign.red,
-          label: tr('بلّغ عن قطع', 'Report', 'Signaler'),
-          onTap: _startReport),
     ]);
   }
 
@@ -1163,22 +952,6 @@ class _MapPageState extends State<MapPage> {
                       ],
                       selected: {settings.theme},
                       onSelectionChanged: (v) => settings.setTheme(v.first),
-                    ),
-                    SizedBox(height: 12),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(tr('وضع التجربة', 'Test mode', 'Mode test'),
-                          style: TextStyle(color: Sign.text)),
-                      subtitle: Text(
-                          tr('جرّب التبليغ على هاتفك فقط، من دون أن يراه أحد',
-                              'Try reporting on your phone only, nobody else sees it',
-                              "Essayez un signalement sur votre téléphone, sans que personne ne le voie"),
-                          style: TextStyle(fontSize: 14, color: Sign.muted)),
-                      value: _testMode,
-                      onChanged: (_) {
-                        Navigator.pop(sheet);
-                        _toggleTest();
-                      },
                     ),
                   ],
                 ),
@@ -1230,16 +1003,12 @@ class _MapPageState extends State<MapPage> {
       );
     }
     final b = blocks.first;
-    final sure = b.hit == Hit.onRoute && b.sure;
+    final sure = b.hit == Hit.onRoute;
     return (
       color: sure ? Sign.red : _warn,
-      title: switch (b) {
-        (hit: Hit.onRoute, sure: true, name: _, open: _, when: _, item: UserReport()) => tr('طريقك مقطوعة', 'Your route is closed', 'Votre trajet est coupé'),
-        (hit: Hit.onRoute, sure: true, :final name, open: _, when: _, item: _) => tr('قطع على طريقك: $name', 'Closure on your route: $name', 'Coupure sur votre trajet : $name'),
-        (hit: Hit.onRoute, sure: false, name: _, open: _, when: _, item: _) => tr('تبليغ غير مؤكد على طريقك', 'Unconfirmed report on your route', 'Signalement non confirmé sur votre trajet'),
-        (hit: Hit.near, sure: _, name: _, open: _, when: _, item: UserReport()) => tr('تبليغ عن قطع قريب من طريقك', 'Closure reported near your route', 'Coupure signalée près de votre trajet'),
-        (hit: Hit.near, sure: _, :final name, open: _, when: _, item: _) => tr('قطع قريب من طريقك: $name', 'Closure near your route: $name', 'Coupure près de votre trajet : $name'),
-      },
+      title: sure
+          ? tr('قطع على طريقك: ${b.name}', 'Closure on your route: ${b.name}', 'Coupure sur votre trajet : ${b.name}')
+          : tr('قطع قريب من طريقك: ${b.name}', 'Closure near your route: ${b.name}', 'Coupure près de votre trajet : ${b.name}'),
       detail: blocks.length > 1 ? '${tr('و${blocks.length - 1} غيره على طريقك أو قربها.', '${blocks.length - 1} more on or near your route.', '${blocks.length - 1} de plus sur le trajet ou à côté.')} $all' : all
     );
   }
@@ -1250,18 +1019,17 @@ class _MapPageState extends State<MapPage> {
     final rows = [
       for (final o in dirs.options) (option: o, blocks: _blocks(o.line)),
     ];
-    bool closed(_Block b) => b.hit == Hit.onRoute && b.sure;
+    bool closed(_Block b) => b.hit == Hit.onRoute;
     final stuck = rows.every((r) => r.blocks.any(closed));
     String state(List<_Block> blocks) {
       if (blocks.isEmpty) return tr('لا خبر عن قطع عليها', 'No news of closures on it', 'Aucune coupure signalée');
       final b = blocks.first;
-      if (closed(b)) return b.item is UserReport ? b.name : tr('مقطوعة: ${b.name}', 'Closed: ${b.name}', 'Coupée : ${b.name}');
-      if (b.hit == Hit.onRoute) return tr('عليها تبليغ غير مؤكد', 'Unconfirmed report on it', 'Signalement non confirmé dessus');
+      if (closed(b)) return tr('مقطوعة: ${b.name}', 'Closed: ${b.name}', 'Coupée : ${b.name}');
       return tr('قطع قريب منها: ${b.name}', 'Closure nearby: ${b.name}', 'Coupure à proximité : ${b.name}');
     }
 
     final now = rows[dirs.chosen];
-    String at(_Block b) => b.item is UserReport ? tr('بحسب تبليغات الناس', 'according to reports', 'selon des signalements') : b.name;
+    String at(_Block b) => b.name;
     final here = now.blocks.where(closed).firstOrNull;
     final usual = rows.expand((r) => r.blocks.where(closed)).firstOrNull;
     final note = stuck
@@ -1501,7 +1269,7 @@ class _MapPageState extends State<MapPage> {
         ),
       for (final b in blocks)
         RoadRow(
-          mark: b.sure ? Mark.closed : Mark.pending,
+          mark: b.hit == Hit.onRoute ? Mark.closed : Mark.near,
           title: b.name,
           subtitle: '${b.hit == Hit.onRoute ? tr('على طريقك', 'On your route', 'Sur votre trajet') : tr('قرب طريقك', 'Near your route', 'Près de votre trajet')}$sep${b.when}',
           onTap: b.open,
@@ -1515,7 +1283,6 @@ class _MapPageState extends State<MapPage> {
     final route = _active;
     final mine = {if (route != null) for (final b in _blocks(route)) b.item};
     final points = _points.where((p) => !mine.contains(p)).toList();
-    final reports = [..._reports, ..._tests].where((r) => !mine.contains(r)).toList();
     final alerts = [
       for (final a in _news?.alerts ?? const <NewsAlert>[])
         if (a.expiresAt.isAfter(now)) a,
@@ -1534,18 +1301,11 @@ class _MapPageState extends State<MapPage> {
       if (_dirs == null && _trip != null) _tripTile(),
       if (_news == null && !_failed)
         const LoadingRows()
-      else if (!_offline && route == null && points.isEmpty && reports.isEmpty && alerts.isEmpty)
+      else if (!_offline && route == null && points.isEmpty && alerts.isEmpty)
         Padding(
           padding: EdgeInsets.fromLTRB(20, 12, 20, 12),
-          child: Text(tr('عند وصول خبر أو تبليغ، تظهر الطريق هنا وعلى الخريطة.', 'When news or a report comes in, the road shows here and on the map.', 'Dès une info ou un signalement, la route apparaît ici et sur la carte.'),
+          child: Text(tr('عند وصول خبر، تظهر الطريق هنا وعلى الخريطة.', 'When news comes in, the road shows here and on the map.', 'Dès une info, la route apparaît ici et sur la carte.'),
               style: TextStyle(fontSize: 15, color: Sign.muted, height: 1.6)),
-        ),
-      for (final r in reports)
-        RoadRow(
-          mark: _markOf(r),
-          title: closedBecause(r.reason),
-          subtitle: '${r.isTest ? '${tr('تجربة', 'Test', 'Essai')}$sep' : ''}${_confirmations(r)}$sep${timeAgo(r.lastAt, now)}',
-          onTap: () => _goTo(r.lat, r.lng, () => _showReport(r)),
         ),
       for (final p in points)
         RoadRow(
@@ -1553,11 +1313,6 @@ class _MapPageState extends State<MapPage> {
           title: p.name,
           subtitle: '${stateOf(p)}$sep${sourceName(p.source)}$sep${timeAgo(p.publishedAt, now)}',
           onTap: () => _goTo(p.lat, p.lng, () => _showPoint(p)),
-        ),
-      if (_dirs != null)
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: OutlinedButton(onPressed: _startReport, child: Text(tr('بلّغ عن طريق مقطوعة', 'Report a closed road', 'Signaler une route coupée'))),
         ),
       _summaryTile(),
       if (_dirs == null && _trip == null) _tripTile(),
@@ -1607,7 +1362,7 @@ class _MapPageState extends State<MapPage> {
                   if (!_picking && _dirs == null) _chips(),
                   if (!_picking && _dirs == null)
                     if (_update case final u?) _updateBar(u),
-                  if (_picking && _pick != _Picking.report)
+                  if (_picking)
                     PlaceSearch(
                       key: ValueKey(_pick),
                       hint: switch (_pick) {
@@ -1622,20 +1377,10 @@ class _MapPageState extends State<MapPage> {
                             LatLng(p.spot.lat, p.spot.lng), p.zoom));
                       },
                     ),
-                  if (_testMode)
-                    Container(
-                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                      decoration:
-                          BoxDecoration(color: Sign.amber, borderRadius: BorderRadius.circular(8)),
-                      child: Text(tr('وضع التجربة: التبليغات على هاتفك فقط', 'Test mode: reports stay on your phone', 'Mode test : signalements sur votre téléphone seulement'),
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Sign.ink)),
-                    ),
                 ])),
               ),
             );
     final panel = PointerInterceptor(child: switch (_pick) {
-                  _Picking.report => ReportPanel(
-                      onCancel: () => setState(() => _pick = _Picking.none), onSend: _submit),
                   _Picking.to || _Picking.from => EndPanel(
                       isStart: _pick == _Picking.from,
                       busy: _planning || _locating,
@@ -1693,13 +1438,13 @@ class _MapPageState extends State<MapPage> {
                       shape: BoxShape.circle,
                       color: widget.dark ? Colors.black38 : Colors.white54,
                       border: Border.all(
-                          color: _pick == _Picking.report ? Sign.red : Sign.blue, width: 3),
+                          color: Sign.blue, width: 3),
                     ),
                     child: Center(
                         child: CircleAvatar(
                             radius: 4,
                             backgroundColor:
-                                _pick == _Picking.report ? Sign.red : Sign.blue)),
+                                Sign.blue)),
                   ),
                 ),
               )),

@@ -40,14 +40,6 @@ void main() {
     expect(data.isStale(now.add(const Duration(hours: 2))), isTrue);
   });
 
-  test('a test report turns red after three confirmations', () {
-    var r = UserReport.test(id: -1, lat: 33.8, lng: 35.5, reason: 'protest');
-    expect(r.isConfirmed, isFalse);
-    r = r.confirmedOnceMore().confirmedOnceMore();
-    expect(r.isConfirmed, isTrue);
-    expect(r.isTest, isTrue);
-  });
-
   test('road lines and counts', () {
     final p = NewsPoint.fromJson({...point(now), 'road': [[[33.1, 35], [33.2, 35.1]]]});
     expect(p.road.first.last, [33.2, 35.1]);
@@ -265,11 +257,7 @@ void main() {
       final news = NewsData.fromJson({
         'points': [at('on', 35.50), at('near', 35.504), at('far', 35.60), at('open', 35.50, status: 'open'), at('town', 35.50, area: true)],
       });
-      final reports = [
-        UserReport.fromJson({'id': 1, 'lat': 33.85, 'lng': 35.50, 'reason': 'protest', 'confirmations': 1, 'last_at': now.toIso8601String()}),
-        UserReport.fromJson({'id': 2, 'lat': 33.85, 'lng': 35.50, 'reason': 'protest', 'confirmations': 3, 'last_at': now.toIso8601String()}),
-      ];
-      expect(Alerts.find(trip, news, reports).map((c) => c.key), ['non', 'r2']);
+      expect(Alerts.find(trip, news).map((c) => c.key), ['non']);
     });
     test('quiet at night', () {
       expect(Alerts.quiet(DateTime(2026, 1, 1, 4, 59)), isTrue);

@@ -75,44 +75,6 @@ class NewsData {
       lastSuccessAt == null || now.difference(lastSuccessAt!) > const Duration(hours: 1);
 }
 
-class UserReport {
-  /// Report lal tajribe: byeb2a 3a hal telephone bas.
-  UserReport.test({required this.id, required this.lat, required this.lng, required this.reason,
-      this.confirmations = 1, this.road = const []})
-      : lastAt = DateTime.now(),
-        isTest = true;
-
-  UserReport.fromJson(Map<String, dynamic> j)
-      : id = (j['id'] as num).toInt(),
-        lat = (j['lat'] as num).toDouble(),
-        lng = (j['lng'] as num).toDouble(),
-        reason = j['reason'] as String,
-        confirmations = (j['confirmations'] as num).toInt(),
-        lastAt = DateTime.parse(j['last_at'] as String),
-        road = _road(j['road']),
-        isTest = false;
-
-  final int id, confirmations;
-  final double lat, lng;
-  final String reason;
-  final DateTime lastAt;
-  final bool isTest;
-  final RoadLines road;
-
-  UserReport confirmedOnceMore() => UserReport.test(
-      id: id, lat: lat, lng: lng, reason: reason, confirmations: confirmations + 1, road: road);
-
-  bool get isConfirmed => confirmations >= 3;
-}
-
-Map<String, String> get reasons => {
-  'protest': tr('احتجاج', 'Protest', 'Manifestation'),
-  'accident': tr('حادث', 'Accident', 'Accident'),
-  'snow': tr('ثلج', 'Snow', 'Neige'),
-  'works': tr('أشغال', 'Road works', 'Travaux'),
-  'other': tr('غير ذلك', 'Other', 'Autre'),
-};
-
 String timeAgo(DateTime t, [DateTime? now]) {
   final m = (now ?? DateTime.now()).difference(t).inMinutes;
   if (m < 1) return tr('الآن', 'just now', "à l'instant");
@@ -128,11 +90,6 @@ String closedCount(int n) => switch (n) {
       >= 3 && <= 10 => tr('$n طرقات مقطوعة', '$n closed roads', '$n routes coupées'),
       _ => tr('$n طريقاً مقطوعة', '$n closed roads', '$n routes coupées'),
     };
-
-String closedBecause(String reason) {
-  final why = reasons[reason] ?? reasons['other']!;
-  return tr('طريق مقطوعة: $why', 'Road closed: $why', 'Route coupée : $why');
-}
 
 String stateOf(NewsPoint p) => p.isClosed
     ? tr('مقطوعة', 'Closed', 'Coupée')
