@@ -16,5 +16,6 @@ for (let h = 3; h <= 24; h += 3) {
   const now = new Date(Date.now() - h * 3600e3);
   const past = batches.map((b) => ({ ...b, posts: b.posts?.filter((p) => p.publishedAt <= now) }));
   const ids = (r) => r.points.map((p) => `${p.id}:${p.status}`).join(', ') || '-';
+  if (process.env.DETAIL?.split(',').includes(String(h))) show(`-${h}h all`, build(past, null, now));
   console.log(`P> -${h}h old [${ids(build(past.slice(0, 2), null, now))}] all [${ids(build(past, null, now))}]`);
 }
