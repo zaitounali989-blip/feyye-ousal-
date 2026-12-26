@@ -1,9 +1,11 @@
-import { extract } from './extract.js';
+import { extract, normalize } from './extract.js';
 import roads from './roads.js';
 
 const HOUR = 3600e3;
 export const CLOSED_TTL = 3 * HOUR;
 export const OPEN_TTL = 1 * HOUR;
+/** Khabar bi zakker bel 2ate3 bi medd 3omro, bas mesh aktar men hek ba3d ekher khabar akid. */
+export const MAX_CLOSED = 6 * HOUR;
 
 /** Byejma3 l akhbar l jdide ma3 l 2adime. L ajdad byerba7 la kel mawke3. */
 export function build(batches, previous, now = new Date()) {
@@ -15,9 +17,20 @@ export function build(batches, previous, now = new Date()) {
     health[source] = error
       ? { ok: false, lastSuccessAt: previous?.sources?.[source]?.lastSuccessAt ?? null }
       : { ok: true, lastSuccessAt: now.toISOString() };
-    for (const post of [...(posts ?? [])].sort((a, b) => a.publishedAt - b.publishedAt)) {
+  }
+  {
+    // Kel l masader sawa 7asab l wa2et. Site byen2ol 3enwen gheiro ba3d se3a mesh khabar jdid:
+    // iza l tari2 fat7et bel nos, ma lezem terja3 "ma2tou3a".
+    const first = new Map();
+    const key = (t) => normalize(t).replace(/^"?لبنان ?24"?\s*:/, '').replace(/[^\p{L}\p{N}]+/gu, '');
+    const all = batches.flatMap(({ source, posts }) => (posts ?? []).map((post) => ({ source, post })))
+      .sort((a, b) => a.post.publishedAt - b.post.publishedAt);
+    for (const { source, post } of all) {
+      const k = key(post.title), seen = first.get(k);
+      if (!seen) first.set(k, source);
+      else if (seen !== source) continue;
       const at = new Date(Math.min(post.publishedAt, now));
-      const { hits, general } = extract(post);
+      const { hits, general, still } = extract(post);
       const base = { source, title: post.title, url: post.url, publishedAt: at.toISOString() };
       for (const { place, status } of hits) {
         const old = points.get(place.id);
@@ -27,6 +40,12 @@ export function build(batches, previous, now = new Date()) {
           ...(status === 'closed' && roads[place.id] ? { road: roads[place.id].lines } : {}), area: place.area, status, ...base,
           expiresAt: new Date(+at + (status === 'closed' ? CLOSED_TTL : OPEN_TTL)).toISOString(),
         });
+      }
+      for (const place of still) {
+        const old = points.get(place.id);
+        if (old?.status !== 'closed' || old.publishedAt > base.publishedAt || new Date(old.expiresAt) < at) continue;
+        const until = Math.min(+at + CLOSED_TTL, +new Date(old.publishedAt) + MAX_CLOSED);
+        if (until > +new Date(old.expiresAt)) points.set(place.id, { ...old, expiresAt: new Date(until).toISOString() });
       }
       if (general) alerts.set(post.url, { ...base, expiresAt: new Date(+at + CLOSED_TTL).toISOString() });
     }

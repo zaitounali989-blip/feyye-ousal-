@@ -6,10 +6,17 @@ export const normalize = (s) => s
   .replace(/['’`]/g, '').replace(/[-–—_/]/g, ' ').replace(/\s+/g, ' ').trim();
 
 const ROAD = /\b(roads?|highways?|streets?|bridges?|intersections?|traffic|tunnels?|routes?)\b|طريق|طرق|اوتو?ستراد|جسر|السير|نفق|شارع/;
-const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|(قطع|اقفال|اغلاق|اغلق|اقفل|قطعوا|يقطعون|تقطع|تسكير) .*(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع)|(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع).* (?:ال)?(مقطوع|مقفل|مغلق|مسكر|قطعت|اقفلت|اغلقت)/;
+const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|(قطع|اقفال|اغلاق|اغلق|اقفل|قطعوا|يقطعون|تقطع|تسكير) .*(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع)|(?:يعطل|عطل|يشل|يشلون|يقفل|يقفلون|يغلق|يغلقون) (?:ال)?(?:طريق|طرق|السير|اوتو?ستراد|جسر|نفق)|(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع).* (?:ال)?(مقطوع|مقفل|مغلق|مسكر|قطعت|اقفلت|اغلقت)/;
 const OPEN = /\b(reopen(s|ed)?|re opened|cleared|(remain(s|ed)?|is|are|now) (fully )?open|unblocked|passable)\b|(اعاد[هة]|اعيد|يعيد|تم|اعاد الجيش) فتح|فتح (?:ال)?(?:طريق|طرق|سير|اوتو?ستراد|جسر)|فتحت|سالك/;
 // 7ake 3an niye, amr, su2al aw l mosta2bal: mesh khabar enno sar.
-const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|؟|دعوات|سيارات? الاسعاف|(?<!\p{L})(دعا|دعت|يدعو|ندعو|غدا|نفى|نفت|ينفي|تنفي|سيتم|سوف|لن|يحاول|يحاولون|محاوله|محاولة|تحضيرات|لقطع|لاقفال|لاعاده|لاعادة|كانت|(?<!من )قبل|تهديد|هدد|يهدد|تعليق|رفض|يرفض|مرفوض|ندين|يدين|دان|استنكر|يستنكر|نستنكر|ينتقد|انتقد|منع|لمنع|كاذب|مضلل|مفبرك|شائعه|شائعة|اشاعه|اشاعة|قديمه|قديمة|ارشيف)(?!\p{L})|خط احمر|لا صح|غير صحيح|ليس صحيح/u;
+const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|؟|دعوات|سيارات? الاسعاف|(?<!\p{L})(دعا|دعت|يدعو|ندعو|غدا|نفى|نفت|ينفي|تنفي|سيتم|سوف|لن|يحاول|يحاولون|محاوله|محاولة|لم|ولم|تحضيرات|لقطع|لاقفال|لاعاده|لاعادة|كانت|(?<!من )قبل|تهديد|هدد|يهدد|تعليق|رفض|يرفض|مرفوض|ندين|يدين|دان|استنكر|يستنكر|نستنكر|ينتقد|انتقد|منع|لمنع|كاذب|مضلل|مفبرك|شائعه|شائعة|اشاعه|اشاعة|قديمه|قديمة|ارشيف)(?!\p{L})|خط احمر|لا صح|غير صحيح|ليس صحيح/u;
+
+// "3ala l dawle fat7 l tari2", "Bassil: ...": talab aw ra2y, mesh khabar enno l tari2 fat7et.
+const DEMAND = /(?<!\p{L})(افتحوا|يجب|ضرور[هة]|مطلوب|المطلوب|المطالب[هة]|مطالب(?:ا|ين)?|يطالب|طالب|طالبت|نطالب|ينتظر|تنتظر|بانتظار|على (?:الدول[هة]|الجيش|الحكوم[هة]|القوى|الاجهز[هة]|الوزير|السلط[هة]))(?!\p{L})/u;
+const AUTHORITY = /التحكم|الجيش|قوى الامن|قوي الامن|الامن الداخلي|لبنان ?24|مراسل|الوكال[هة]|الدفاع المدني|بلدي[هة]|وزار[هة]|الاشغال|بالفيديو|بالصور|عاجل|army|traffic|isf|nna|tmc|breaking/;
+const quoted = (title) => { const m = normalize(title).match(/^([^:]{2,70}):/); return Boolean(m) && !AUTHORITY.test(m[1]); };
+// "Ba3d 2ate3 tari2 l matar...": l khabar 3an shi tene. Bi2akked enno ba3da ma2tou3a, bas ma byefta7 2ate3 jdid.
+const ASIDE = /(?<!\p{L})(?:بعد|اثر|عقب|جراء|بسبب|نتيج[هة]|وسط|رغم|في ظل|تحت وطا[هة]|عن) (?:ال)?(?:قطع|اقفال|اغلاق)(?!\p{L})[^،,]*|(?:ال)?(?:قطع|اقفال|اغلاق) المتكرر[^،,]*/gu;
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}\\p{N}])';
@@ -38,13 +45,20 @@ const clauses = (text) => text.split(/\n+/).map(normalize).join(' . ')
   .split(/[.!;…]+\s*|,? (?:while|but|however|whereas|although)\b,?|(?<=[?؟])| (?:فيما|بينما|لكن) | و(?=(?:استمرار|اعاد[هة]|اعيد|فتح|قطع|اقفال|اغلاق) )/)
   .map((s) => s?.trim()).filter(Boolean);
 
-/** Post -> { hits: [{place, status}], general }. general: fi 2ate3 toro2 bas bala mawke3 wade7. */
+/** Post -> { hits: [{place, status}], general, still }. still: amken nzakaro bel jemle enna ba3da ma2tou3a. general: fi 2ate3 toro2 bas bala mawke3 wade7. */
 export function extract(post) {
   const hits = new Map();
+  const still = new Map();
+  const opinion = quoted(post.title);
   let general = false;
   let inherited = null;
   let list = null; // "L toro2 l ma2tou3a:" w ba3da no2at
-  for (const c of [post.title, post.text].flatMap(clauses)) {
+  for (const whole of [post.title, post.text].flatMap(clauses)) {
+    const c = OPEN.test(whole) ? whole : whole.replace(ASIDE, ' ').trim();
+    if (c !== whole && CLOSED.test(whole) && !CLOSED.test(c)) {
+      if (!NOT_FACT.test(whole)) for (const place of findPlaces(whole)) still.set(place.id, place);
+      continue;
+    }
     const open = OPEN.test(c);
     const closed = CLOSED.test(c);
     let status = null;
@@ -54,6 +68,7 @@ export function extract(post) {
       else if (open) status = 'open';
       else if (closed) status = 'closed';
     }
+    if (status === 'open' && (opinion || DEMAND.test(c))) status = null;
     const found = findPlaces(c);
     if (c.startsWith('•') && !status && !open && !closed) {
       if (list && !NOT_FACT.test(c)) for (const place of found) hits.set(place.id, { place, status: list });
@@ -61,7 +76,7 @@ export function extract(post) {
     }
     if (!c.startsWith('•')) list = /:$/.test(c) ? status : null;
     if (status && (ROAD.test(c) || /\bblock/.test(c))) {
-      if (status === 'closed' && ROAD.test(c)) general = true;
+      if (status === 'closed' && ROAD.test(c) && !opinion) general = true;
       for (const place of found) hits.set(place.id, { place, status });
       inherited = status;
     } else if (inherited && !open && !closed && found.length && /\b(include|including|namely|these are)\b/.test(c) && !NOT_FACT.test(c)) {
@@ -69,5 +84,5 @@ export function extract(post) {
     }
   }
   const result = [...hits.values()];
-  return { hits: result, general: general && !result.length };
+  return { hits: result, general: general && !result.length, still: [...still.values()].filter((x) => !hits.has(x.id)) };
 }

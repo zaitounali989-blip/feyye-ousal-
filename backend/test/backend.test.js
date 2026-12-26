@@ -158,3 +158,40 @@ test('opinions and look-alike names from the archive', () => {
   assert.equal(run('طريق المطار قُطعت.. تحركات مستمرّة')['airport-road'], 'closed');
   assert.equal(run('مُحتجون يقطعون الطريق عند مثلث خلدة').khalde, 'closed');
 });
+
+// 3anewin 7a2i2iye men 26/12/2026.
+for (const [t, want] of [
+  ['باسيل: كفى إذلالاً للناس.. على الدولة فتح طريق المطار', { general: false }],
+  ['ضو لقيادة الجيش: أو دولة أو ميليشيا.. افتحوا الطرقات فوراً', { general: false }],
+  ['مصادر عسكرية لـ\'الجديد\': اتصالات سياسية تجري لوقف التصعيد والجيش ينتظر القرار السياسي لإعادة فتح طريق المطار', { general: false }],
+  ['حزب الله يعطّل طريق المطار.. والبحث يتّجه نحو القليعات', { general: false, 'airport-road': 'closed' }],
+  ['تواصل اقفال الطرق المؤدية الى مطار بيروت احتجاجا على قرارات السلطة ضد المقاومة وجمهورها', { general: false, 'airport-road': 'closed' }],
+  ['إعادة فتح الطريق تحت جسر شتورة', { general: false, chtaura: 'open' }],
+  ['قطع السير على جسر جلالا بالإطارات المشتعلة بالاتجاهين', { general: false, jalala: 'closed' }],
+  ['بلدية الشويفات: ما حصل ظهر اليوم اقتصر على إقفال أحد المنافذ الفرعيّة المخصّصة للدخول إلى المطار ولم يشمل مثلّث خلدة أو الطريق العام', { general: false }],
+  ['بعد قطع طريق المطار... طيران الشرق الأوسط تلغي رحلة الدوحة الليلة', { general: false }],
+  ['"لبنان 24": إعادة فتح طريقي قصقص والناعمة بعد إقفالهما', { general: false, naameh: 'open', qasqas: 'open' }],
+  ['التحكم المروري: إعادة فتح السير على اوتوستراد خلدة', { general: false, khalde: 'open' }],
+  ['5 عند الخامسة: مطار بيروت تحت وطأة قطع الطرق ولا تهدئة في العراق', { general: false }],
+]) test(`today: ${t}`, () => assert.deepEqual(run(t), want));
+
+test('a passing mention keeps a closure alive, but never starts one or beats a reopening', () => {
+  const t0 = new Date('2026-12-26T12:00:00Z');
+  const p = (title, h) => ({ title, text: '', url: `https://x/${h}`, publishedAt: new Date(+t0 + h * 3600e3) });
+  const aside = 'بعد قطع طريق المطار... الميدل إيست تلغي رحلة';
+  const at = (posts, h) => build([{ source: 'a', posts }], null, new Date(+t0 + h * 3600e3)).points.map((x) => x.status);
+  assert.deepEqual(at([p('قطع طريق المطار', 0)], 4), []);
+  assert.deepEqual(at([p('قطع طريق المطار', 0), p(aside, 2)], 4), ['closed']);
+  assert.deepEqual(at([p('قطع طريق المطار', 0), p(aside, 2), p(aside, 4.5)], 6.5), []);
+  assert.deepEqual(at([p(aside, 0)], 1), []);
+  assert.deepEqual(at([p('قطع طريق المطار', 0), p('إعادة فتح طريق المطار', 1), p(aside, 1.2)], 1.5), ['open']);
+});
+test('a late copy on another site does not close a reopened road', () => {
+  const t0 = new Date('2026-12-26T12:00:00Z');
+  const p = (title, m) => ({ title, text: '', url: `https://x/${m}`, publishedAt: new Date(+t0 + m * 60e3) });
+  const r = build([
+    { source: 'لبنان24', posts: [p('"لبنان24": قطع السير تحت جسر شتورة باتجاه زحلة', 0), p('إعادة فتح الطريق تحت جسر شتورة', 30)] },
+    { source: 'b', posts: [p('🚨*قطع السير تحت جسر شتورة بإتجاه زحلة*', 52)] },
+  ], null, new Date(+t0 + 60 * 60e3));
+  assert.deepEqual(r.points.map((x) => x.status), ['open']);
+});
