@@ -19,6 +19,8 @@ s 1-start
 # Wad3 l tajribe awwal: l test ma lezem yeb3at report 7a2i2e.
 tap 'وضع التجربة'
 adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q 'هاتفك فقط' || { echo 'test mode is off, stopping'; exit 0; }
+adb emu geo fix 35.4955 33.8860
+tap 'موقعي'; s 1b-permission; tap 'While using'; adb emu geo fix 35.4956 33.8861; sleep 8; s 1c-me
 tap 'حدّد بيتك'; sleep 3
 adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; s 2-search
 adb shell input tap 540 340; sleep 6; s 2b-home

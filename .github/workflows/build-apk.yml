@@ -25,7 +25,7 @@ jobs:
           flutter create --platforms=android --org com.feyyeousal --project-name feyye_ousal .
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's/android:label="[^"]*"/android:label="فيي أوصل؟"/' $M
-          sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' $M
+          sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"\/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"\/>\n    <application/' $M
           grep -q 'permission.INTERNET' $M
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp assets/icon/$d.png android/app/src/main/res/mipmap-$d/ic_launcher.png; done
       - run: flutter pub get

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -45,7 +46,8 @@ class _MapPageState extends State<MapPage> {
   _Picking _pick = _Picking.none;
   bool get _picking => _pick != _Picking.none;
   Trip? _trip;
-  Spot? _home;
+  Spot? _home, _me;
+  bool _locating = false;
 
   String? _style;
   MapLibreMapController? _map;
@@ -144,6 +146,37 @@ class _MapPageState extends State<MapPage> {
       _pick = _Picking.report;
     });
     _zoomForPicking();
+  }
+
+  /// Bas ykbos l zerr. L mawke3 byeb2a 3al telephone.
+  Future<void> _locate() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        return _say('الموقع مطفأ في الهاتف. شغّله ثم حاول مجدداً');
+      }
+      var allowed = await Geolocator.checkPermission();
+      if (allowed == LocationPermission.denied) allowed = await Geolocator.requestPermission();
+      if (allowed == LocationPermission.denied || allowed == LocationPermission.deniedForever) {
+        return _say('اسمح للتطبيق باستعمال الموقع من إعدادات الهاتف');
+      }
+      final at = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+      if (!mounted) return;
+      setState(() => _me = (lat: at.latitude, lng: at.longitude));
+      _draw();
+      await _map?.animateCamera(
+          CameraUpdate.newLatLngZoom(LatLng(at.latitude, at.longitude), 15.5));
+      // L tashwish 3al GPS bi Lebnen momken y7ott l shakhes b matra7 tene.
+      if (at.accuracy > 150) _say('الموقع تقريبي. حرّك الخريطة إذا لزم');
+    } catch (e) {
+      debugPrint('locate: $e');
+      if (mounted) _say('تعذّر تحديد موقعك. حاول في مكان مكشوف');
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   /// Men 2arib la yen7att l dabbous bel mawke3 l mazbout.
@@ -364,9 +397,24 @@ class _MapPageState extends State<MapPage> {
     }
     await map.addImage('home', await _image(null, ratio, icon: Icons.home));
     await map.addImage('work', await _image(null, ratio, icon: Icons.work));
+    await map.addImage('me', await _dot(ratio));
     await map.setSymbolIconAllowOverlap(true);
     _styleReady = true;
     _draw();
+  }
+
+  static Future<Uint8List> _dot(double ratio) async {
+    const c = Offset(14, 14);
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..scale(ratio)
+      ..drawCircle(c, 14, Paint()..color = const Color(0x400B84FF))
+      ..drawCircle(c, 9, Paint()..color = Colors.white)
+      ..drawCircle(c, 6.5, Paint()..color = const Color(0xFF0B84FF));
+    final px = (28 * ratio).ceil();
+    final image = await recorder.endRecording().toImage(px, px);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
   }
 
   static Future<Uint8List> _image(Mark? mark, double ratio, {IconData? icon}) async {
@@ -448,6 +496,10 @@ class _MapPageState extends State<MapPage> {
         symbols.add(SymbolOptions(geometry: LatLng(spot.lat, spot.lng), iconImage: icon));
         data.add({'kind': icon});
       }
+    }
+    if (_me case final me?) {
+      symbols.add(SymbolOptions(geometry: LatLng(me.lat, me.lng), iconImage: 'me'));
+      data.add({'kind': 'me'});
     }
     await map.clearLines();
     await map.clearSymbols();
@@ -659,8 +711,10 @@ class _MapPageState extends State<MapPage> {
     return (
       color: sure ? Sign.red : const Color(0xFF9A5B00),
       title: switch (b) {
+        (hit: Hit.onRoute, sure: true, name: _, open: _, when: _, item: UserReport()) => 'طريقك مقطوعة',
         (hit: Hit.onRoute, sure: true, :final name, open: _, when: _, item: _) => 'قطع على طريقك: $name',
         (hit: Hit.onRoute, sure: false, name: _, open: _, when: _, item: _) => 'تبليغ غير مؤكد على طريقك',
+        (hit: Hit.near, sure: _, name: _, open: _, when: _, item: UserReport()) => 'تبليغ عن قطع قريب من طريقك',
         (hit: Hit.near, sure: _, :final name, open: _, when: _, item: _) => 'قطع قريب من طريقك: $name',
       },
       detail: blocks.length > 1 ? 'و${blocks.length - 1} غيره على طريقك أو قربها. $all' : all
@@ -867,6 +921,21 @@ class _MapPageState extends State<MapPage> {
                 ]),
               ),
             ),
+            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+              PositionedDirectional(
+                end: 12,
+                bottom: height * (_picking ? .36 : .26),
+                child: FloatingActionButton.small(
+                  tooltip: 'موقعي',
+                  backgroundColor: Colors.white,
+                  foregroundColor: Sign.blue,
+                  onPressed: _locate,
+                  child: _locating
+                      ? const SizedBox.square(
+                          dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : const Icon(Icons.my_location),
+                ),
+              ),
             if (_picking && MediaQuery.viewInsetsOf(context).bottom > 0)
               const SizedBox.shrink()
             else if (_picking)
