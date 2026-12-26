@@ -73,7 +73,7 @@ class _MapPageState extends State<MapPage> {
 
   String? _style;
   int _styleTurn = 0, _styleKey = 0;
-  CameraPosition _camera = CameraPosition(target: LatLng(33.862, 35.515), zoom: 11.5);
+  CameraPosition _camera = CameraPosition(target: LatLng(33.838, 35.515), zoom: 11.5);
   History? _history;
   final _tts = FlutterTts();
   bool _speaking = false;
@@ -1676,7 +1676,7 @@ class _MapPageState extends State<MapPage> {
               Positioned(
                 // Shmel dayman: zerr ma3loumet l map 3al yamin.
                 left: 12,
-                bottom: wide ? 48 : height * (_picking ? .36 : kIsWeb ? _peek + .06 : _peek + .02),
+                bottom: wide ? 48 : height * (_picking ? (kIsWeb ? .42 : .36) : kIsWeb ? _peek + .06 : _peek + .02),
                 child: PointerInterceptor(child: SizedBox.square(dimension: 50, child: FloatingActionButton(
                   shape: const CircleBorder(),
                   tooltip: tr('موقعي', 'My location', 'Ma position'),
