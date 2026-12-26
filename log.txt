@@ -1,0 +1,7 @@
+12-26 11:44:26.845  3376  3519 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-26 11:44:29.793  3376  3709 I Mbgl-EGLConfigChooser: In emulator: false
+12-26 11:44:30.377  3376  3770 I Mbgl    : {RenderThread 56}[General]: GPU Identifier: Android Emulator OpenGL ES Translator (Google SwiftShader)
+12-26 11:47:02.624  3376  6673 I Mbgl-EGLConfigChooser: In emulator: false
+12-26 11:47:10.280  3376  6719 I Mbgl-EGLConfigChooser: In emulator: false
+12-26 11:47:33.244  3376  6801 I Mbgl-EGLConfigChooser: In emulator: false
+12-26 11:47:39.095  3376  6833 I Mbgl-EGLConfigChooser: In emulator: false
