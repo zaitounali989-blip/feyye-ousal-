@@ -196,10 +196,10 @@ class SpotPanel extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(isHome ? 'أين بيتك؟' : 'أين عملك؟',
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
-              const Text('حرّك الخريطة حتى تصير العلامة فوقه.', style: TextStyle(fontSize: 16, height: 1.6)),
+              const Text('ابحث عنه فوق، ثم حرّك الخريطة إذا لزم حتى تصير العلامة فوقه.', style: TextStyle(fontSize: 16, height: 1.6)),
               const SizedBox(height: 6),
               const Text(
-                  'يُحفظ المكانان على هاتفك فقط. لحساب الطريق نرسل موقعاً مقرّباً (نحو 100 متر) مرة واحدة إلى خدمة OpenStreetMap الألمانية.',
+                  'يُحفظ المكانان على هاتفك فقط. كلمات البحث تُرسل إلى خدمة Photon، ولحساب الطريق نرسل موقعاً مقرّباً (نحو 100 متر) إلى خدمة OpenStreetMap الألمانية.',
                   style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
               const SizedBox(height: 14),
               Row(spacing: 10, children: [

@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'map_style.dart';
 import 'models.dart';
+import 'search.dart';
 import 'theme.dart';
 import 'trip.dart';
 import 'widgets.dart';
@@ -801,6 +802,8 @@ class _MapPageState extends State<MapPage> {
           if (!didPop) setState(() => _pick = _Picking.none);
         },
         child: Scaffold(
+          // L keyboard byotla3 fo2 l map, w ma bi zi7a.
+          resizeToAvoidBottomInset: false,
           body: Stack(children: [
             if (style != null)
               MapLibreMap(
@@ -846,6 +849,13 @@ class _MapPageState extends State<MapPage> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
                   if (!_picking) _verdict(),
+                  if (_pick == _Picking.home || _pick == _Picking.work)
+                    PlaceSearch(
+                      key: ValueKey(_pick),
+                      hint: _pick == _Picking.home ? 'ابحث عن بيتك' : 'ابحث عن مكان عملك',
+                      onPick: (p) => _map?.animateCamera(CameraUpdate.newLatLngZoom(
+                          LatLng(p.spot.lat, p.spot.lng), p.zoom)),
+                    ),
                   if (_testMode)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -857,7 +867,9 @@ class _MapPageState extends State<MapPage> {
                 ]),
               ),
             ),
-            if (_picking)
+            if (_picking && MediaQuery.viewInsetsOf(context).bottom > 0)
+              const SizedBox.shrink()
+            else if (_picking)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: _pick == _Picking.report

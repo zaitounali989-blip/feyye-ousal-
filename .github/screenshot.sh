@@ -15,9 +15,12 @@ P
 sleep 40; s 1-start
 # Wad3 l tajribe awwal: l test ma lezem yeb3at report 7a2i2e.
 tap 'وضع التجربة'
-tap 'حدّد بيتك'; sleep 3; s 2-home
+tap 'حدّد بيتك'; sleep 3
+adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; s 2-search
+adb shell input tap 540 340; sleep 6; s 2b-home
 tap 'هذا بيتي'
-for i in 1 2 3; do adb shell input swipe 540 700 540 1500 400; sleep 1; done; sleep 3
+adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; s 2c-search
+adb shell input tap 540 340; sleep 6
 tap 'هذا عملي'; sleep 9; s 3-route
 tap 'بلّغ عن'; sleep 4; s 4-report
 tap 'احتجاج'; tap 'بلّغ'; sleep 5

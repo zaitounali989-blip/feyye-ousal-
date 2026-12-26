@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:feyye_ousal/map_style.dart';
 import 'package:feyye_ousal/models.dart';
+import 'package:feyye_ousal/search.dart';
 import 'package:feyye_ousal/trip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,5 +87,23 @@ void main() {
       expect(back.chosen, 1);
       expect(back.next().chosen, 0);
     });
+  });
+
+  test('place search: Lebanon only, no duplicates, readable area', () {
+    Map<String, dynamic> f(Map<String, dynamic> p) => {
+          'geometry': {'coordinates': [35.48, 33.896]},
+          'properties': p,
+        };
+    final found = parsePlaces(jsonEncode({
+      'features': [
+        f({'name': 'الحمرا', 'city': 'بيروت', 'countrycode': 'LB', 'type': 'district'}),
+        f({'name': 'الحمرا', 'city': 'بيروت', 'countrycode': 'LB', 'type': 'district'}),
+        f({'name': 'دمشق', 'countrycode': 'SY', 'type': 'city'}),
+        f({'street': 'شارع بلس', 'housenumber': '5', 'city': 'بيروت', 'countrycode': 'LB', 'type': 'house'}),
+      ],
+    }));
+    expect(found.map((p) => p.name), ['الحمرا', 'شارع بلس 5']);
+    expect(found.first.area, 'بيروت');
+    expect(found.first.spot.lat, 33.896);
   });
 }
