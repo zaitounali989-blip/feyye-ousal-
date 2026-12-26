@@ -1429,7 +1429,8 @@ class _MapPageState extends State<MapPage> {
                 )),
               ),
             if (wide || (_picking && MediaQuery.viewInsetsOf(context).bottom > 0))
-              SizedBox.shrink()
+              // Bala hayda, l Stack byesghar la sefer.
+              SizedBox.expand()
             else if (_picking)
               Align(
                 alignment: Alignment.bottomCenter,
