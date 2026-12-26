@@ -176,3 +176,47 @@ class _ReportPanelState extends State<ReportPanel> {
         ),
       );
 }
+
+/// Ta7did l bayt aw l shoghol.
+class SpotPanel extends StatelessWidget {
+  const SpotPanel(
+      {super.key, required this.isHome, required this.busy, required this.onCancel, required this.onPlace});
+  final bool isHome, busy;
+  final VoidCallback onCancel, onPlace;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        elevation: 12,
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(isHome ? 'أين بيتك؟' : 'أين عملك؟',
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
+              const Text('حرّك الخريطة حتى تصير العلامة فوقه.', style: TextStyle(fontSize: 16, height: 1.6)),
+              const SizedBox(height: 6),
+              const Text(
+                  'يُحفظ المكانان على هاتفك فقط. لحساب الطريق نرسل موقعاً مقرّباً (نحو 100 متر) مرة واحدة إلى خدمة OpenStreetMap الألمانية.',
+                  style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+              const SizedBox(height: 14),
+              Row(spacing: 10, children: [
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                      onPressed: busy ? null : onPlace,
+                      child: Text(busy
+                          ? 'جارٍ حساب الطريق'
+                          : isHome
+                              ? 'هذا بيتي'
+                              : 'هذا عملي')),
+                ),
+                Expanded(child: OutlinedButton(onPressed: onCancel, child: const Text('إلغاء'))),
+              ]),
+            ]),
+          ),
+        ),
+      );
+}

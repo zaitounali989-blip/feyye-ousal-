@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:feyye_ousal/map_style.dart';
 import 'package:feyye_ousal/models.dart';
+import 'package:feyye_ousal/trip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -56,5 +57,34 @@ void main() {
     expect(layers.length, 3);
     expect(layers[1]['paint']['line-color'], '#F9E2A0');
     expect(layers[2]['layout']['text-field'][0], 'coalesce');
+  });
+
+  group('my route', () {
+    // Tari2 shmel-jnoub 3a khat tool 35.50, w 0.001 daraje 3ard = 111 metr.
+    final route = [[33.80, 35.50], [33.90, 35.50]];
+    test('closure along the route', () => expect(
+        hitOn(route, lat: 33.85, lng: 35.5001, road: [[[33.848, 35.5001], [33.852, 35.5001]]]), Hit.onRoute));
+    test('a road that only crosses it is near, not on it', () => expect(
+        hitOn(route, lat: 33.85, lng: 35.502, road: [[[33.85, 35.497], [33.85, 35.503]]]), Hit.near));
+    test('parallel road 200 m away is near', () => expect(
+        hitOn(route, lat: 33.85, lng: 35.5022, road: [[[33.848, 35.5022], [33.852, 35.5022]]]), Hit.near));
+    test('far away', () => expect(hitOn(route, lat: 33.85, lng: 35.53), isNull));
+    test('no road shape', () {
+      expect(hitOn(route, lat: 33.85, lng: 35.5005), Hit.onRoute);
+      expect(hitOn(route, lat: 33.85, lng: 35.504), Hit.near);
+    });
+    test('a whole city is never "on" the route', () =>
+        expect(hitOn(route, lat: 33.85, lng: 35.5, isArea: true), Hit.near));
+    test('parses routes and survives saving', () {
+      final routes = Trip.parseRoutes(
+          '{"routes":[{"geometry":{"coordinates":[[35.5,33.8],[35.5,33.9]]}},{"geometry":{"coordinates":[[35.6,33.8],[35.5,33.9]]}}]}');
+      expect(routes.first.first, [33.8, 35.5]);
+      final t = Trip(home: (lat: 33.8, lng: 35.5), work: (lat: 33.9, lng: 35.5), routes: routes).next();
+      final back = Trip.fromJson(jsonDecode(jsonEncode({
+        'home': [t.home.lat, t.home.lng], 'work': [t.work.lat, t.work.lng], 'routes': t.routes, 'chosen': t.chosen,
+      })) as Map<String, dynamic>);
+      expect(back.chosen, 1);
+      expect(back.next().chosen, 0);
+    });
   });
 }

@@ -13,15 +13,19 @@ import 'api.dart';
 import 'map_style.dart';
 import 'models.dart';
 import 'theme.dart';
+import 'trip.dart';
 import 'widgets.dart';
 
 TextDirection _direction(String s) =>
     RegExp(r'[\u0600-\u06FF]').hasMatch(s) ? TextDirection.rtl : TextDirection.ltr;
 
-double _meters(double lat1, double lng1, double lat2, double lng2) {
-  final x = (lng2 - lng1) * cos((lat1 + lat2) * pi / 360);
-  return sqrt(x * x + (lat2 - lat1) * (lat2 - lat1)) * 111195;
-}
+enum _Picking { none, report, home, work }
+
+/// 2ate3 3a tari2 l shakhes aw 2arib menno.
+typedef _Block = ({Hit hit, bool sure, String name, VoidCallback open});
+
+const _appLink =
+    'https://github.com/zaitounali989-blip/feyye-ousal-/releases/download/latest/feyye-ousal.apk';
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -35,8 +39,12 @@ class _MapPageState extends State<MapPage> {
   List<UserReport> _reports = const [];
   final List<UserReport> _tests = [];
   int _testId = 0;
-  bool _failed = false, _loading = false, _picking = false, _testMode = false;
+  bool _failed = false, _loading = false, _planning = false, _testMode = false;
   Timer? _timer;
+  _Picking _pick = _Picking.none;
+  bool get _picking => _pick != _Picking.none;
+  Trip? _trip;
+  Spot? _home;
 
   String? _style;
   MapLibreMapController? _map;
@@ -51,6 +59,11 @@ class _MapPageState extends State<MapPage> {
     super.initState();
     loadStyle().then((s) {
       if (mounted) setState(() => _style = s);
+    });
+    Trip.load().then((t) {
+      if (!mounted || t == null) return;
+      setState(() => _trip = t);
+      _draw();
     });
     _refresh();
     _timer = Timer.periodic(const Duration(minutes: 2), (_) => _refresh());
@@ -118,7 +131,7 @@ class _MapPageState extends State<MapPage> {
   void _toggleTest() {
     setState(() {
       _testMode = !_testMode;
-      _picking = false;
+      _pick = _Picking.none;
       if (!_testMode) _tests.clear();
     });
     _draw();
@@ -127,9 +140,13 @@ class _MapPageState extends State<MapPage> {
   void _startReport() {
     setState(() {
       if (!Api.reportsEnabled) _testMode = true;
-      _picking = true;
+      _pick = _Picking.report;
     });
-    // Men 2arib la yen7att l dabbous 3al tari2 l mazbouta.
+    _zoomForPicking();
+  }
+
+  /// Men 2arib la yen7att l dabbous bel mawke3 l mazbout.
+  void _zoomForPicking() {
     final zoom = _map?.cameraPosition?.zoom ?? 0;
     if (zoom < 14.5) _map?.animateCamera(CameraUpdate.zoomTo(14.5));
   }
@@ -141,7 +158,7 @@ class _MapPageState extends State<MapPage> {
     if (!mounted) return;
     if (_testMode) {
       setState(() {
-        _picking = false;
+        _pick = _Picking.none;
         _tests.add(UserReport.test(
             id: --_testId, lat: at.latitude, lng: at.longitude, reason: reason, road: road));
       });
@@ -149,7 +166,7 @@ class _MapPageState extends State<MapPage> {
       _say('تجربة على هاتفك فقط. اضغط على العلامة لتأكيدها');
       return;
     }
-    setState(() => _picking = false);
+    setState(() => _pick = _Picking.none);
     await _send(() => Api.submit(at.latitude, at.longitude, reason, road), 'شكراً، وصل التبليغ');
   }
 
@@ -162,6 +179,119 @@ class _MapPageState extends State<MapPage> {
       if (mounted) _say('لم يصل التبليغ. تأكد من الإنترنت وحاول مجدداً');
     }
   }
+
+  // ---- Trip ----
+
+  void _startTrip() {
+    setState(() => _pick = _Picking.home);
+    _zoomForPicking();
+  }
+
+  Future<void> _placeSpot() async {
+    final at = _map?.cameraPosition?.target;
+    if (at == null) return _say('انتظر حتى تظهر الخريطة');
+    final spot = (lat: at.latitude, lng: at.longitude);
+    if (_pick == _Picking.home) {
+      setState(() {
+        _home = spot;
+        _pick = _Picking.work;
+      });
+      return;
+    }
+    final home = _home!;
+    if (metersBetween(home.lat, home.lng, spot.lat, spot.lng) < 300) {
+      return _say('العمل قريب جداً من البيت. حرّك الخريطة إلى مكان عملك');
+    }
+    setState(() => _planning = true);
+    try {
+      final trip = await Trip.plan(home, spot);
+      await trip.save();
+      if (!mounted) return;
+      setState(() {
+        _trip = trip;
+        _pick = _Picking.none;
+      });
+      _draw();
+      _showRoute(trip);
+      _say(trip.routes.length > 1
+          ? 'هل هذه طريقك؟ إن لم تكن، اضغط «طريق أخرى»'
+          : 'حُفظت طريقك');
+    } catch (e) {
+      debugPrint('trip: $e');
+      if (mounted) _say('تعذّر حساب الطريق. تأكد من الإنترنت وحاول مجدداً');
+    } finally {
+      if (mounted) setState(() => _planning = false);
+    }
+  }
+
+  void _showRoute(Trip trip) {
+    final lats = [for (final p in trip.route) p[0]], lngs = [for (final p in trip.route) p[1]];
+    final height = MediaQuery.sizeOf(context).height;
+    _map?.animateCamera(CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+            southwest: LatLng(lats.reduce(min), lngs.reduce(min)),
+            northeast: LatLng(lats.reduce(max), lngs.reduce(max))),
+        left: 40,
+        right: 40,
+        top: height * .27,
+        bottom: height * .32));
+  }
+
+  Future<void> _otherRoute() async {
+    final trip = _trip!.next();
+    setState(() => _trip = trip);
+    _draw();
+    _showRoute(trip);
+    await trip.save();
+  }
+
+  Future<void> _deleteTrip() async {
+    setState(() => _trip = null);
+    _draw();
+    await Trip.clear();
+  }
+
+  /// Kel li 3a l tari2 aw 2arib menna, l a2wa awwal.
+  List<_Block> _blocks(Trip trip) {
+    final out = <_Block>[];
+    for (final p in _points.where((p) => p.isClosed)) {
+      final hit = hitOn(trip.route, lat: p.lat, lng: p.lng, road: p.road, isArea: p.isArea);
+      if (hit != null) out.add((hit: hit, sure: true, name: p.name, open: () => _showPoint(p)));
+    }
+    for (final r in [..._reports, ..._tests]) {
+      final hit = hitOn(trip.route, lat: r.lat, lng: r.lng, road: r.road);
+      if (hit != null) {
+        out.add((
+          hit: hit,
+          sure: r.isConfirmed,
+          name: 'تبليغ: ${reasons[r.reason] ?? ''}',
+          open: () => _showReport(r)
+        ));
+      }
+    }
+    int rank(_Block b) => (b.hit == Hit.onRoute ? 0 : 2) + (b.sure ? 0 : 1);
+    return out..sort((a, b) => rank(a).compareTo(rank(b)));
+  }
+
+  // ---- Share ----
+
+  Future<void> _whatsApp(String title, String source, DateTime at, double lat, double lng,
+      {String? url}) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final t = at.toLocal();
+    final text = [
+      title,
+      '$source، ${t.day}/${t.month} الساعة ${two(t.hour)}:${two(t.minute)}',
+      'المكان (تقريبي): https://maps.google.com/?q=${lat.toStringAsFixed(4)},${lng.toStringAsFixed(4)}',
+      if (url != null) 'الخبر: $url',
+      '',
+      'تأكد قبل أن تنطلق. من تطبيق «فيي أوصل؟»: $_appLink',
+    ].join('\n');
+    return _open('https://wa.me/?text=${Uri.encodeComponent(text)}');
+  }
+
+  Widget _shareButton(VoidCallback onPressed) => OutlinedButton.icon(
+      onPressed: onPressed, icon: const Icon(Icons.share), label: const Text('أرسل على واتساب'));
 
   /// A2rab tari2 3al map la hal no2ta, w shi 300 metr menno men kel jehe.
   Future<(LatLng, RoadLines)> _snap(LatLng at) async {
@@ -188,9 +318,11 @@ class _MapPageState extends State<MapPage> {
           _ => const <List>[],
         };
         for (final line in lines) {
-          final pts = _densify(line);
+          final pts = densify([
+            for (final c in line.cast<List>()) [(c[1] as num).toDouble(), (c[0] as num).toDouble()],
+          ], 15);
           for (final q in pts) {
-            final d = _meters(at.latitude, at.longitude, q[0], q[1]);
+            final d = metersBetween(at.latitude, at.longitude, q[0], q[1]);
             if (d < nearest) {
               nearest = d;
               best = pts;
@@ -201,29 +333,13 @@ class _MapPageState extends State<MapPage> {
       }
       if (best == null) return (at, const <List<List<double>>>[]);
       final near = best
-          .where((q) => _meters(center.latitude, center.longitude, q[0], q[1]) < 300)
+          .where((q) => metersBetween(center.latitude, center.longitude, q[0], q[1]) < 300)
           .toList();
       return (center, near.length > 1 ? [near] : const <List<List<double>>>[]);
     } catch (e) {
       debugPrint('snap: $e');
       return (at, const <List<List<double>>>[]);
     }
-  }
-
-  static List<List<double>> _densify(List line) {
-    final out = <List<double>>[];
-    for (final c in line.cast<List>()) {
-      final lat = (c[1] as num).toDouble(), lng = (c[0] as num).toDouble();
-      if (out.isNotEmpty) {
-        final [a, b] = out.last;
-        final n = (_meters(a, b, lat, lng) / 15).ceil();
-        for (var i = 1; i < n; i++) {
-          out.add([a + (lat - a) * i / n, b + (lng - b) * i / n]);
-        }
-      }
-      out.add([lat, lng]);
-    }
-    return out;
   }
 
   // ---- Map ----
@@ -243,19 +359,34 @@ class _MapPageState extends State<MapPage> {
     for (final mark in Mark.values) {
       await map.addImage(mark.name, await _image(mark, ratio));
     }
+    await map.addImage('home', await _image(null, ratio, icon: Icons.home));
+    await map.addImage('work', await _image(null, ratio, icon: Icons.work));
     await map.setSymbolIconAllowOverlap(true);
     _styleReady = true;
     _draw();
   }
 
-  static Future<Uint8List> _image(Mark mark, double ratio) async {
+  static Future<Uint8List> _image(Mark? mark, double ratio, {IconData? icon}) async {
     const size = 34.0;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)
       ..scale(ratio)
       ..drawCircle(const Offset(size / 2 + 2, size / 2 + 3), size / 2, Paint()..color = Colors.black26)
       ..translate(2, 2);
-    MarkPainter.draw(canvas, size, mark);
+    if (mark != null) {
+      MarkPainter.draw(canvas, size, mark);
+    } else if (icon != null) {
+      const c = Offset(size / 2, size / 2);
+      canvas.drawCircle(c, size / 2, Paint()..color = Sign.blue);
+      canvas.drawCircle(c, size / 2 - 2.5, Paint()..color = Colors.white);
+      final glyph = TextPainter(
+        textDirection: TextDirection.ltr,
+        text: TextSpan(
+            text: String.fromCharCode(icon.codePoint),
+            style: TextStyle(fontFamily: icon.fontFamily, fontSize: 20, color: Sign.blue)),
+      )..layout();
+      glyph.paint(canvas, c - Offset(glyph.width / 2, glyph.height / 2));
+    }
     final px = ((size + 4) * ratio).ceil();
     final image = await recorder.endRecording().toImage(px, px);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -299,9 +430,25 @@ class _MapPageState extends State<MapPage> {
     for (final (i, r) in _shownReports.indexed) {
       add(r.lat, r.lng, _markOf(r), r.road, 'report', i);
     }
+    final trip = _trip;
+    final path = [
+      if (trip != null)
+        LineOptions(
+            geometry: [for (final p in trip.route) LatLng(p[0], p[1])],
+            lineColor: '#0B4EA2',
+            lineWidth: 5,
+            lineOpacity: .75,
+            lineJoin: 'round'),
+    ];
+    if (trip != null) {
+      for (final (spot, icon) in [(trip.home, 'home'), (trip.work, 'work')]) {
+        symbols.add(SymbolOptions(geometry: LatLng(spot.lat, spot.lng), iconImage: icon));
+        data.add({'kind': icon});
+      }
+    }
     await map.clearLines();
     await map.clearSymbols();
-    if (casings.isNotEmpty) await map.addLines([...casings, ...lines]);
+    if (path.isNotEmpty || casings.isNotEmpty) await map.addLines([...path, ...casings, ...lines]);
     if (symbols.isNotEmpty) await map.addSymbols(symbols, data);
   }
 
@@ -369,6 +516,14 @@ class _MapPageState extends State<MapPage> {
         Text(p.isArea ? 'الخبر يذكر المنطقة، لا طريقاً محددة.' : 'الموقع على الخريطة تقريبي.',
             style: const TextStyle(fontSize: 14, color: Sign.muted)),
         FilledButton(onPressed: () => _open(p.url), child: Text('اقرأ الخبر على ${p.source}')),
+        if (live)
+          _shareButton(() => _whatsApp(
+              p.isClosed ? '🔴 ${p.name}: مقطوعة' : '🟢 ${p.name}: أعيد فتحها',
+              'بحسب ${p.source}',
+              p.publishedAt,
+              p.lat,
+              p.lng,
+              url: p.url)),
       ],
     );
   }
@@ -409,6 +564,13 @@ class _MapPageState extends State<MapPage> {
           Expanded(
               child: OutlinedButton(onPressed: () => vote(false), child: const Text('فُتحت'))),
         ]),
+        if (!r.isTest)
+          _shareButton(() => _whatsApp(
+              '${r.isConfirmed ? '🔴' : '🟡'} طريق مقطوعة: ${reasons[r.reason] ?? ''}',
+              r.isConfirmed ? 'أكّدها ${r.confirmations} أشخاص' : 'تبليغ غير مؤكد',
+              r.lastAt,
+              r.lat,
+              r.lng)),
       ],
     );
   }
@@ -434,8 +596,9 @@ class _MapPageState extends State<MapPage> {
             : news.isStale(now)
                 ? (Sign.ink, 'الأخبار لا تصل حالياً', checked ?? 'لا نعرف حال الطرقات الآن')
                 : (Sign.blue, 'لا خبر عن طرقات مقطوعة', 'هذا لا يعني أن طريقك سالكة. ${checked ?? ''}');
+    final answer = news == null || news.isStale(now) ? null : _tripAnswer(closed, checked);
     return RoadSign(
-      color: color,
+      color: answer?.color ?? color,
       child: Semantics(
         liveRegion: true,
         child: DefaultTextStyle.merge(
@@ -458,12 +621,91 @@ class _MapPageState extends State<MapPage> {
                 icon: const Icon(Icons.refresh),
               ),
             ]),
-            Text(title, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700, height: 1.3)),
-            if (detail != null) Text(detail, style: const TextStyle(fontSize: 14, height: 1.5)),
+            Text(answer?.title ?? title, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700, height: 1.3)),
+            if (answer?.detail ?? detail case final d?)
+              Text(d, style: const TextStyle(fontSize: 14, height: 1.5)),
           ]),
         ),
       ),
     );
+  }
+
+  /// Jaweb "Feyye ousal?" bas ykoun fi bayt w shoghol.
+  ({Color color, String title, String detail})? _tripAnswer(int closed, String? checked) {
+    final trip = _trip;
+    if (trip == null) return null;
+    final blocks = _blocks(trip);
+    final all = [
+      if (closed > 0) 'في لبنان: ${closedCount(closed)}',
+      if (_failed) 'تعذّر التحديث، قد تكون المعلومات قديمة' else if (checked != null) checked,
+    ].join('. ');
+    if (blocks.isEmpty) {
+      return (
+        color: Sign.blue,
+        title: 'لا خبر عن قطع على طريقك',
+        detail: 'هذا لا يعني أنها سالكة. $all'
+      );
+    }
+    final b = blocks.first;
+    final sure = b.hit == Hit.onRoute && b.sure;
+    return (
+      color: sure ? Sign.red : const Color(0xFF9A5B00),
+      title: switch (b) {
+        (hit: Hit.onRoute, sure: true, :final name, open: _) => 'قطع على طريقك: $name',
+        (hit: Hit.onRoute, sure: false, name: _, open: _) => 'تبليغ غير مؤكد على طريقك',
+        (hit: Hit.near, sure: _, :final name, open: _) => 'قطع قريب من طريقك: $name',
+      },
+      detail: blocks.length > 1 ? 'و${blocks.length - 1} غيره على طريقك أو قربها. $all' : all
+    );
+  }
+
+  Widget _tripTile() {
+    final trip = _trip;
+    if (trip == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: OutlinedButton.icon(
+            onPressed: _startTrip,
+            icon: const Icon(Icons.home_work_outlined),
+            label: const Text('حدّد بيتك وعملك')),
+      );
+    }
+    final blocks = _blocks(trip);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
+        child: Row(children: [
+          const Expanded(
+              child: Text('طريقك بين البيت والعمل',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+          if (trip.routes.length > 1)
+            TextButton(onPressed: _otherRoute, child: const Text('طريق أخرى')),
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'خيارات الطريق',
+            onSelected: (f) => f(),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: () => _showRoute(trip), child: const Text('أظهرها على الخريطة')),
+              PopupMenuItem(value: _startTrip, child: const Text('غيّر البيت والعمل')),
+              PopupMenuItem(value: _deleteTrip, child: const Text('احذفها من الهاتف')),
+            ],
+          ),
+        ]),
+      ),
+      if (blocks.isEmpty)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: Text('لا خبر عن قطع عليها أو قربها.',
+              style: TextStyle(fontSize: 14, color: Sign.muted)),
+        ),
+      for (final b in blocks)
+        RoadRow(
+          mark: b.sure ? Mark.closed : Mark.pending,
+          title: b.name,
+          subtitle: '${b.hit == Hit.onRoute ? 'على طريقك' : 'قرب طريقك'}${b.sure ? '' : '، غير مؤكد'}',
+          onTap: b.open,
+        ),
+      const Divider(height: 17, color: Sign.line, indent: 20, endIndent: 20),
+    ]);
   }
 
   Widget _list(ScrollController scroll) {
@@ -487,6 +729,7 @@ class _MapPageState extends State<MapPage> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
         child: FilledButton(onPressed: _startReport, child: const Text('بلّغ عن طريق مقطوعة')),
       ),
+      _tripTile(),
       if (points.isEmpty && reports.isEmpty && alerts.isEmpty)
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -546,7 +789,7 @@ class _MapPageState extends State<MapPage> {
       child: PopScope(
         canPop: !_picking,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) setState(() => _picking = false);
+          if (!didPop) setState(() => _pick = _Picking.none);
         },
         child: Scaffold(
           body: Stack(children: [
@@ -577,10 +820,15 @@ class _MapPageState extends State<MapPage> {
                     height: 44,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0x33C9201C),
-                      border: Border.all(color: Sign.red, width: 3),
+                      color: Colors.white54,
+                      border: Border.all(
+                          color: _pick == _Picking.report ? Sign.red : Sign.blue, width: 3),
                     ),
-                    child: const Center(child: CircleAvatar(radius: 4, backgroundColor: Sign.red)),
+                    child: Center(
+                        child: CircleAvatar(
+                            radius: 4,
+                            backgroundColor:
+                                _pick == _Picking.report ? Sign.red : Sign.blue)),
                   ),
                 ),
               ),
@@ -603,8 +851,14 @@ class _MapPageState extends State<MapPage> {
             if (_picking)
               Align(
                 alignment: Alignment.bottomCenter,
-                child: ReportPanel(
-                    onCancel: () => setState(() => _picking = false), onSend: _submit),
+                child: _pick == _Picking.report
+                    ? ReportPanel(
+                        onCancel: () => setState(() => _pick = _Picking.none), onSend: _submit)
+                    : SpotPanel(
+                        isHome: _pick == _Picking.home,
+                        busy: _planning,
+                        onCancel: () => setState(() => _pick = _Picking.none),
+                        onPlace: _placeSpot),
               )
             else
               DraggableScrollableSheet(
