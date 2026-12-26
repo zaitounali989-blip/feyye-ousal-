@@ -40,29 +40,35 @@ String quietStyle(String source, {bool dark = false, String lang = 'ar'}) {
         RegExp('^(road|bridge|tunnel)_').hasMatch(id) &&
         !id.contains('rail') &&
         !id.contains('path');
+    final green = l['type'] == 'fill' &&
+        (from == 'park' || id.contains('wood') || id.contains('grass'));
     String? color;
     if (dark) {
       color = switch (id) {
-        'background' => '#1A222A',
-        _ when from == 'water' || from == 'waterway' => '#10283D',
-        _ when road && id.contains('casing') => '#11171D',
-        _ when road && id.contains('motorway') => '#7A6630',
-        _ when road && id.contains('trunk') => '#5E522F',
-        _ when road => '#3B4752',
+        'background' => '#1E2730',
+        _ when from == 'water' || from == 'waterway' => '#0E2233',
+        _ when road && id.contains('casing') => '#151C23',
+        _ when road && id.contains('motorway') => '#8A7443',
+        _ when road && id.contains('trunk') => '#6B5D3C',
+        _ when road => '#4A5866',
         _ when l['type'] == 'line' => '#2A343E',
-        _ when from == 'building' => '#222C35',
-        _ when from == 'park' || id.contains('wood') || id.contains('grass') => '#1B2E28',
-        _ when l['type'] == 'fill' => '#1E2730',
+        _ when from == 'building' => '#25303A',
+        _ when from == 'park' || id.contains('wood') || id.contains('grass') => '#20352F',
+        _ when l['type'] == 'fill' => '#222C35',
         _ => null,
       };
     } else {
       color = switch (id) {
-        'background' => '#F1F3F1',
-        'water' => '#BCD7EC',
+        'background' => '#F4F2EC',
+        'water' => '#A9D8EE',
+        _ when from == 'waterway' => '#A9D8EE',
+        _ when green => '#CFE6CB',
+        _ when from == 'building' => '#E9E6DE',
+        _ when id.contains('residential') => '#EFECE4',
         _ when !road => null,
-        _ when id.contains('casing') => id.contains('motorway') ? '#D9BE74' : '#D3D9DD',
-        _ when id.contains('motorway') => '#F9E2A0',
-        _ when id.contains('trunk') => '#FDF1CC',
+        _ when id.contains('casing') => id.contains('motorway') ? '#DDAA3C' : '#D9D5C9',
+        _ when id.contains('motorway') => '#FBDD8E',
+        _ when id.contains('trunk') => '#FDEDBE',
         _ => '#FFFFFF',
       };
     }
@@ -75,6 +81,7 @@ String quietStyle(String source, {bool dark = false, String lang = 'ar'}) {
     };
     if (key != null) {
       paint()[key] = color;
+      if (green) paint()['fill-opacity'] = .8;
       if (dark && key == 'fill-color') paint().remove('fill-outline-color');
     }
   }

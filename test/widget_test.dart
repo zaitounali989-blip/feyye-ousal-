@@ -65,7 +65,7 @@ void main() {
     }))) as Map<String, dynamic>;
     final layers = out['layers'] as List;
     expect(layers.length, 3);
-    expect(layers[1]['paint']['line-color'], '#F9E2A0');
+    expect(layers[1]['paint']['line-color'], '#FBDD8E');
     expect(layers[2]['layout']['text-field'][0], 'coalesce');
   });
 
@@ -154,7 +154,7 @@ void main() {
     }), dark: true, lang: 'en')) as Map<String, dynamic>;
     final layers = out['layers'] as List;
     expect(layers.length, 2);
-    expect(layers[0]['paint']['background-color'], '#1A222A');
+    expect(layers[0]['paint']['background-color'], '#1E2730');
     expect(layers[1]['layout']['text-field'][1], ['get', 'name:en']);
   });
 

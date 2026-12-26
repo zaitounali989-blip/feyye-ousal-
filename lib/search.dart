@@ -147,7 +147,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
     return Material(
       elevation: 6,
       color: Sign.surface,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(26),
       clipBehavior: Clip.antiAlias,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(

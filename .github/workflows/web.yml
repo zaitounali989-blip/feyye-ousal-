@@ -1,7 +1,7 @@
 name: Web
 on:
   push:
-    branches: [main, web]
+    branches: [main, web, design]
     paths: ["lib/**", "web/**", "assets/**", "test/**", "pubspec.yaml", ".github/web-shots.py", ".github/workflows/web.yml"]
 permissions: { contents: write }
 jobs:
@@ -37,7 +37,8 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
       - name: Publish pictures to the web-shots branch
         if: always()
+        env: { SHOTS: "${{ github.ref_name == 'design' && 'design-shots' || 'web-shots' }}" }
         run: |
-          mkdir -p shots; cd shots && git init -q -b web-shots && git add -A
+          mkdir -p shots; cd shots && git init -q -b $SHOTS && git add -A
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "web screenshots"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" web-shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $SHOTS

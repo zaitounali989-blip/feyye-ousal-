@@ -4,20 +4,20 @@ import 'package:flutter/material.dart';
 abstract final class Sign {
   static bool dark = false;
 
-  static const blue = Color(0xFF0B4EA2);
+  static const blue = Color(0xFF1A5FD0);
   static const red = Color(0xFFC9201C);
   static const green = Color(0xFF14753F);
   static const amber = Color(0xFFF2A900);
   static const ink = Color(0xFF1A2430);
 
-  static Color get surface => dark ? const Color(0xFF1C252E) : Colors.white;
+  static Color get surface => dark ? const Color(0xFF28323D) : Colors.white;
   static Color get text => dark ? const Color(0xFFEDF1F4) : ink;
   static Color get muted => dark ? const Color(0xFFA9B6C2) : const Color(0xFF55626F);
-  static Color get line => dark ? const Color(0xFF33404C) : const Color(0xFFE1E6EB);
+  static Color get line => dark ? const Color(0xFF414D5A) : const Color(0xFFE1E6EB);
 
   /// Azra2 lal ayounet w l links.
   static Color get accent => dark ? const Color(0xFF8DB8F0) : blue;
-  static Color get button => dark ? const Color(0xFF2B69BD) : blue;
+  static Color get button => dark ? const Color(0xFF2568D0) : blue;
 }
 
 ThemeData buildTheme() {
@@ -30,7 +30,7 @@ ThemeData buildTheme() {
     surface: Sign.surface,
     onSurface: Sign.text,
   );
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(26));
   const label = TextStyle(fontFamily: 'Plex', fontSize: 16, fontWeight: FontWeight.w600);
   return ThemeData(
     colorScheme: scheme,

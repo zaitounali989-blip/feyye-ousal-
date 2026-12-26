@@ -4,29 +4,59 @@ import 'models.dart';
 import 'settings.dart';
 import 'theme.dart';
 
-/// Lawhet tari2: lawn wa7ad w khat abyad men jouwwa.
-class RoadSign extends StatelessWidget {
-  const RoadSign({super.key, required this.color, required this.child});
-  final Color color;
-  final Widget child;
+/// Zerr zghir fo2 l map: bayt, shoghol, tabligh.
+class MapChip extends StatelessWidget {
+  const MapChip({super.key, required this.icon, required this.label, required this.onTap, this.color});
+  final IconData icon;
+  final String label;
+  final Color? color;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [BoxShadow(color: Color(0x40102030), blurRadius: 14, offset: Offset(0, 4))],
-        ),
-        child: Container(
-          padding: EdgeInsetsDirectional.fromSTEB(14, 6, 4, 12),
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.white, width: 2),
-            borderRadius: BorderRadius.circular(10),
+  Widget build(BuildContext context) => Material(
+        elevation: 3,
+        color: Sign.surface,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 16, 6),
+              child: Row(mainAxisSize: MainAxisSize.min, spacing: 7, children: [
+                Icon(icon, size: 20, color: color ?? Sign.accent),
+                Text(label,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Sign.text)),
+              ]),
+            ),
           ),
-          child: child,
         ),
+      );
+}
+
+/// Santur a7mar fete7: l tari2 ma2tou3a.
+class ClosedNote extends StatelessWidget {
+  const ClosedNote(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+            color: Sign.dark ? const Color(0xFF4A2629) : const Color(0xFFFCEBEA),
+            borderRadius: BorderRadius.circular(14)),
+        child: Row(spacing: 10, children: [
+          CustomPaint(size: const Size.square(24), painter: MarkPainter(Mark.closed)),
+          Expanded(
+            child: Text(text,
+                style: TextStyle(
+                    fontSize: 15,
+                    height: 1.5,
+                    fontWeight: FontWeight.w600,
+                    color: Sign.dark ? const Color(0xFFFFD5D1) : const Color(0xFF8E1B1B))),
+          ),
+        ]),
       );
 }
 
