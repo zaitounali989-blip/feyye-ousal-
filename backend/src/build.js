@@ -6,6 +6,9 @@ export const CLOSED_TTL = 3 * HOUR;
 export const OPEN_TTL = 1 * HOUR;
 /** Khabar bi zakker bel 2ate3 bi medd 3omro, bas mesh aktar men hek ba3d ekher khabar akid. */
 export const MAX_CLOSED = 6 * HOUR;
+/** Site tene bi enshor 2ate3 deghre ba3d ma fat7et: ghaliban khabar met2akhir, mesh 2ate3 jdid. */
+export const LATE = HOUR / 3;
+const AGAIN = /اعاد[هة] (?:قطع|اقفال|اغلاق)|مجددا|من جديد|again|re-?clos/;
 
 /** Byejma3 l akhbar l jdide ma3 l 2adime. L ajdad byerba7 la kel mawke3. */
 export function build(batches, previous, now = new Date()) {
@@ -29,12 +32,15 @@ export function build(batches, previous, now = new Date()) {
       const k = key(post.title), seen = first.get(k);
       if (!seen) first.set(k, source);
       else if (seen !== source) continue;
+      if (now - post.publishedAt > 12 * HOUR) continue;
       const at = new Date(Math.min(post.publishedAt, now));
       const { hits, general, still } = extract(post);
       const base = { source, title: post.title, url: post.url, publishedAt: at.toISOString() };
       for (const { place, status } of hits) {
         const old = points.get(place.id);
         if (old && old.publishedAt > base.publishedAt) continue;
+        if (status === 'closed' && old?.status === 'open' && old.source !== source
+          && at - new Date(old.publishedAt) < LATE && !AGAIN.test(normalize(post.title))) continue;
         points.set(place.id, {
           id: place.id, name: place.ar, lat: roads[place.id]?.center[0] ?? place.lat, lng: roads[place.id]?.center[1] ?? place.lng,
           ...(status === 'closed' && roads[place.id] ? { road: roads[place.id].lines } : {}), area: place.area, status, ...base,

@@ -1,6 +1,6 @@
 # فيي أوصل؟ / Feyye Ousal?
 
-Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS Lebanon24 w Janoubia. Kello automatic, bala tabligh manual. Telegram bot jehez, ekhtiyare.
+Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS men 10 mawe2e3 akhbar. Kello automatic, bala tabligh manual. Telegram bot jehez, ekhtiyare.
 
     RSS -> backend (GitHub Actions) -> closures.json (branch "data") -> app
     Users    -> Supabase ------------------------------------------------> app
@@ -31,6 +31,13 @@ Actions > **Screenshot test** bi jarreb l APK 3a emulator w bi khazzen sowar.
 5. Actions > Fetch news > **Enable workflow**.
 
 L bot bye2bal posts men hal channels bas. L filter (`backend/src/extract.js`) bi khalli akhbar 2ate3/fate7 l toro2 w bi sheel l be2e.
+
+## Masader l akhbar
+10 mawe2e3 b RSS rasmi w free: Lebanon24, Janoubia, w li b `backend/src/sources/rss.js` (3enwen w link bas). Actions > **Check sources** bi farje meen shaghal w shu btetla3 l natije, bala ma yenshor.
+- Ta3li2 siyese ("Bassil: ... fat7 l tari2") ma byefta7 tari2.
+- "Ba3d 2ate3 tari2 X" bi medd 3omr l 2ate3 (6 se3at bel ktir), w ma byefta7 2ate3 jdid.
+- Khabar mankoul aw met2akhir ba3d ma fat7et l tari2 ma byerja3 bi sakkerha.
+- Mawe2e3 btorfod l server (403) ma mnetle3b 3laya: baddon ezen.
 
 ## Zyedet TMC
 Ektob `backend/src/sources/tmc.js` bi nafs shakl `lbci.js`, w zido b `sources/index.js`. L app ma bta7tej update.

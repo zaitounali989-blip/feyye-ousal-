@@ -1,5 +1,6 @@
-name: Probe sources
+name: Check sources
 on:
+  workflow_dispatch:
   push: { branches: [sources] }
 jobs:
   probe:
@@ -10,5 +11,5 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci --prefix backend
+      - run: npm test --prefix backend
       - run: node backend/src/probe.js
-      - run: node backend/src/discover.js

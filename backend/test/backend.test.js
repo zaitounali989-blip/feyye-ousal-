@@ -173,6 +173,12 @@ for (const [t, want] of [
   ['"لبنان 24": إعادة فتح طريقي قصقص والناعمة بعد إقفالهما', { general: false, naameh: 'open', qasqas: 'open' }],
   ['التحكم المروري: إعادة فتح السير على اوتوستراد خلدة', { general: false, khalde: 'open' }],
   ['5 عند الخامسة: مطار بيروت تحت وطأة قطع الطرق ولا تهدئة في العراق', { general: false }],
+  ['إعادة فتح الطريق تحت جسر شتورا وقطعها عند تقاطع تعلبايا – شتورا (جسر جلالا)', { general: false, chtaura: 'closed', taalabaya: 'closed', jalala: 'closed' }],
+  ['باسيل يهاجم إقفال طريق المطار... اللبنانيون خسروا ودائعهم وكرامتهم', { general: false }],
+  ['باسيل يطالب بفتح طريق المطار والحوار', { general: false }],
+  ['بالصّورة: طريق المطار لا يزال مقطوعًا!', { general: false, 'airport-road': 'closed' }],
+  ['قطع الطريق بالاتجاهين عند جسر جلالا بالإطارات المشتعلة', { general: false, jalala: 'closed' }],
+  ['التحكم المروري: قطع السير على اوتوستراد المتن السريع من قبل بعض المحتجين', { general: false, 'metn-express': 'closed' }],
 ]) test(`today: ${t}`, () => assert.deepEqual(run(t), want));
 
 test('a passing mention keeps a closure alive, but never starts one or beats a reopening', () => {
@@ -194,4 +200,14 @@ test('a late copy on another site does not close a reopened road', () => {
     { source: 'b', posts: [p('🚨*قطع السير تحت جسر شتورة بإتجاه زحلة*', 52)] },
   ], null, new Date(+t0 + 60 * 60e3));
   assert.deepEqual(r.points.map((x) => x.status), ['open']);
+});
+test('right after a reopening, another site has to say "again" to close it', () => {
+  const t0 = new Date('2026-12-26T12:00:00Z');
+  const p = (title, m) => ({ title, text: '', url: `https://x/${m}`, publishedAt: new Date(+t0 + m * 60e3) });
+  const after = (title, m) => build([
+    { source: 'a', posts: [p('إعادة فتح الطريق عند خلدة', 0)] }, { source: 'b', posts: [p(title, m)] },
+  ], null, new Date(+t0 + 55 * 60e3)).points.map((x) => x.status);
+  assert.deepEqual(after('محتجون يقطعون الطريق عند مثلث خلدة', 10), ['open']);
+  assert.deepEqual(after('إعادة قطع الطريق عند مثلث خلدة', 10), ['closed']);
+  assert.deepEqual(after('محتجون يقطعون الطريق عند مثلث خلدة', 40), ['closed']);
 });

@@ -36,3 +36,10 @@ export const beirutNewsCenter = rss('مركز بيروت للأخبار', ['http
 export const aljadeed = rss('الجديد', ['https://www.aljadeed.tv/Rss/latest-news/ar', 'https://www.aljadeed.tv/Rss/News/55/x/ar']);
 export const annahar = rss('النهار', ['https://www.annahar.com/rss']);
 export const lebanonFiles = rss('ليبانون فايلز', ['https://www.lebanonfiles.com/feed/']);
+export const channel23 = rss('القناة 23', ['https://ch23.com/feed/']);
+export const beirut24 = rss('بيروت 24', ['https://www.beirut24.org/feed/']);
+export const lebEconomy = rss('Leb Economy', ['https://lebeconomy.com/feed/']);
+export const almodon = rss('المدن', ['https://www.almodon.com/rss']);
+
+/** Kel li byen2aro men RSS bas, bel tartib. */
+export const rssSources = [beirutNewsCenter, channel23, beirut24, aljadeed, annahar, lebanonFiles, lebEconomy, almodon];

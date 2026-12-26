@@ -16,7 +16,7 @@ const DEMAND = /(?<!\p{L})(افتحوا|يجب|ضرور[هة]|مطلوب|الم�
 const AUTHORITY = /التحكم|الجيش|قوى الامن|قوي الامن|الامن الداخلي|لبنان ?24|مراسل|الوكال[هة]|الدفاع المدني|بلدي[هة]|وزار[هة]|الاشغال|بالفيديو|بالصور|عاجل|army|traffic|isf|nna|tmc|breaking/;
 const quoted = (title) => { const m = normalize(title).match(/^([^:]{2,70}):/); return Boolean(m) && !AUTHORITY.test(m[1]); };
 // "Ba3d 2ate3 tari2 l matar...": l khabar 3an shi tene. Bi2akked enno ba3da ma2tou3a, bas ma byefta7 2ate3 jdid.
-const ASIDE = /(?<!\p{L})(?:بعد|اثر|عقب|جراء|بسبب|نتيج[هة]|وسط|رغم|في ظل|تحت وطا[هة]|عن) (?:ال)?(?:قطع|اقفال|اغلاق)(?!\p{L})[^،,]*|(?:ال)?(?:قطع|اقفال|اغلاق) المتكرر[^،,]*/gu;
+const ASIDE = /(?<!\p{L})(?:بعد|اثر|عقب|جراء|بسبب|نتيج[هة]|وسط|رغم|في ظل|تحت وطا[هة]|عن|على|حول|ضد|خلال|اثناء|من|يهاجم|هاجم|يبرر|يدافع عن) (?:ال)?(?:قطع|اقفال|اغلاق)(?!\p{L})[^،,]*|(?:ال)?(?:قطع|اقفال|اغلاق) المتكرر[^،,]*/gu;
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}\\p{N}])';
@@ -42,6 +42,8 @@ export function findPlaces(text) {
 }
 
 const clauses = (text) => text.split(/\n+/).map(normalize).join(' . ')
+  // "I3adet fate7 X w 2at3a 3end Y"
+  .replace(/ و(?:قطعها|اقفالها|اغلاقها)(?!\p{L})/gu, ' وقطع الطريق')
   .split(/[.!;…]+\s*|,? (?:while|but|however|whereas|although)\b,?|(?<=[?؟])| (?:فيما|بينما|لكن) | و(?=(?:استمرار|اعاد[هة]|اعيد|فتح|قطع|اقفال|اغلاق) )/)
   .map((s) => s?.trim()).filter(Boolean);
 
