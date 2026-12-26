@@ -379,7 +379,7 @@ class _MapPageState extends State<MapPage> {
             southwest: LatLng(lats.reduce(min), lngs.reduce(min)),
             northeast: LatLng(lats.reduce(max), lngs.reduce(max))),
         left: 40,
-        right: wide ? 520 : 40,
+        right: 40,
         top: wide ? 60 : height * .34,
         bottom: wide ? 60 : height * bottom));
   }
@@ -731,7 +731,8 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _onSymbolTap(Symbol symbol) {
-    if (_picking) return;
+    // Kabse 3a lawha maftou7a mesh lal map.
+    if (_picking || ModalRoute.of(context)?.isCurrent == false) return;
     final index = (symbol.data?['index'] as num?)?.toInt();
     if (index == null) return;
     if (symbol.data?['kind'] == 'news') {
@@ -1203,7 +1204,7 @@ class _MapPageState extends State<MapPage> {
     ]);
   }
 
-  Widget _list(ScrollController scroll) {
+  Widget _list(ScrollController? scroll) {
     final now = DateTime.now();
     // Li 3a tari2ak byotla3o fo2, fa ma mnkarreron hon.
     final route = _active;
@@ -1215,7 +1216,7 @@ class _MapPageState extends State<MapPage> {
         if (a.expiresAt.isAfter(now)) a,
     ];
     return ListView(controller: scroll, padding: EdgeInsets.zero, children: [
-      Center(
+      if (scroll == null) SizedBox(height: 8) else Center(
         child: Container(
           width: 36,
           height: 4,
@@ -1285,66 +1286,10 @@ class _MapPageState extends State<MapPage> {
     final height = MediaQuery.sizeOf(context).height;
     final style = _style;
     final wide = _wide;
-    Widget side(AlignmentGeometry at, Widget child) => wide
-        ? Align(alignment: at, child: SizedBox(width: 464, child: child))
-        : child;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
-      child: PopScope(
-        canPop: !_picking && _dirs == null,
-        onPopInvokedWithResult: (didPop, _) {
-          if (didPop) return;
-          if (_picking) {
-            setState(() => _pick = _Picking.none);
-          } else {
-            _closeDirections();
-          }
-        },
-        child: Scaffold(
-          // L keyboard byotla3 fo2 l map, w ma bi zi7a.
-          resizeToAvoidBottomInset: false,
-          body: Stack(children: [
-            if (style != null)
-              MapLibreMap(
-                key: ValueKey(style.hashCode),
-                styleString: style,
-                initialCameraPosition: _camera,
-                minMaxZoomPreference: const MinMaxZoomPreference(6, 18),
-                trackCameraPosition: true,
-                rotateGesturesEnabled: false,
-                tiltGesturesEnabled: false,
-                compassEnabled: false,
-                attributionButtonMargins: Point(12, height * .24 + 8),
-                onMapCreated: (map) {
-                  _map = map;
-                  map.onSymbolTapped.add(_onSymbolTap);
-                },
-                onStyleLoadedCallback: _onStyleLoaded,
-                onMapClick: (_, at) {
-                  if (_picking) _map?.animateCamera(CameraUpdate.newLatLng(at));
-                },
-              ),
-            if (_picking)
-              IgnorePointer(
-                child: Center(
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: widget.dark ? Colors.black38 : Colors.white54,
-                      border: Border.all(
-                          color: _pick == _Picking.report ? Sign.red : Sign.blue, width: 3),
-                    ),
-                    child: Center(
-                        child: CircleAvatar(
-                            radius: 4,
-                            backgroundColor:
-                                _pick == _Picking.report ? Sign.red : Sign.blue)),
-                  ),
-                ),
-              ),
-            side(Alignment.topRight, SafeArea(
+    // 3al kbir, l lawha janb l map, mesh fo2a.
+    const side = 464.0;
+    final mapRight = wide ? side : 0.0;
+    final top = SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: PointerInterceptor(child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
@@ -1375,7 +1320,98 @@ class _MapPageState extends State<MapPage> {
                     ),
                 ])),
               ),
-            )),
+            );
+    final panel = PointerInterceptor(child: switch (_pick) {
+                  _Picking.report => ReportPanel(
+                      onCancel: () => setState(() => _pick = _Picking.none), onSend: _submit),
+                  _Picking.to || _Picking.from => EndPanel(
+                      isStart: _pick == _Picking.from,
+                      busy: _planning || _locating,
+                      onCancel: () => setState(() => _pick = _Picking.none),
+                      onPlace: (fromMe) => _placeEnd(fromMe: fromMe)),
+                  _ => SpotPanel(
+                      isHome: _pick == _Picking.home,
+                      busy: _planning,
+                      onCancel: () => setState(() => _pick = _Picking.none),
+                      onPlace: _placeSpot),
+                });
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
+      child: PopScope(
+        canPop: !_picking && _dirs == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (_picking) {
+            setState(() => _pick = _Picking.none);
+          } else {
+            _closeDirections();
+          }
+        },
+        child: Scaffold(
+          // L keyboard byotla3 fo2 l map, w ma bi zi7a.
+          resizeToAvoidBottomInset: false,
+          body: Stack(children: [
+            if (style != null)
+              Positioned(left: 0, top: 0, bottom: 0, right: mapRight, child: MapLibreMap(
+                key: ValueKey(style.hashCode),
+                styleString: style,
+                initialCameraPosition: _camera,
+                minMaxZoomPreference: const MinMaxZoomPreference(6, 18),
+                trackCameraPosition: true,
+                rotateGesturesEnabled: false,
+                tiltGesturesEnabled: false,
+                compassEnabled: false,
+                attributionButtonMargins: Point(12, height * .24 + 8),
+                onMapCreated: (map) {
+                  _map = map;
+                  map.onSymbolTapped.add(_onSymbolTap);
+                },
+                onStyleLoadedCallback: _onStyleLoaded,
+                onMapClick: (_, at) {
+                  if (_picking) _map?.animateCamera(CameraUpdate.newLatLng(at));
+                },
+              )),
+            if (_picking)
+              Positioned(left: 0, top: 0, bottom: 0, right: mapRight, child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: widget.dark ? Colors.black38 : Colors.white54,
+                      border: Border.all(
+                          color: _pick == _Picking.report ? Sign.red : Sign.blue, width: 3),
+                    ),
+                    child: Center(
+                        child: CircleAvatar(
+                            radius: 4,
+                            backgroundColor:
+                                _pick == _Picking.report ? Sign.red : Sign.blue)),
+                  ),
+                ),
+              )),
+            if (wide)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: side,
+                child: Material(
+                  elevation: 8,
+                  color: Sign.surface,
+                  child: Column(children: [
+                    top,
+                    SizedBox(height: 8),
+                    Expanded(
+                        child: _picking
+                            ? SingleChildScrollView(child: panel)
+                            : _list(null)),
+                  ]),
+                ),
+              )
+            else
+              top,
             if (MediaQuery.viewInsetsOf(context).bottom == 0)
               Positioned(
                 // Shmel dayman: zerr ma3loumet l map 3al yamin.
@@ -1392,28 +1428,15 @@ class _MapPageState extends State<MapPage> {
                       : Icon(Icons.my_location),
                 )),
               ),
-            if (_picking && MediaQuery.viewInsetsOf(context).bottom > 0)
+            if (wide || (_picking && MediaQuery.viewInsetsOf(context).bottom > 0))
               SizedBox.shrink()
             else if (_picking)
               Align(
-                alignment: wide ? Alignment.bottomRight : Alignment.bottomCenter,
-                child: SizedBox(width: wide ? 464 : null, child: PointerInterceptor(child: switch (_pick) {
-                  _Picking.report => ReportPanel(
-                      onCancel: () => setState(() => _pick = _Picking.none), onSend: _submit),
-                  _Picking.to || _Picking.from => EndPanel(
-                      isStart: _pick == _Picking.from,
-                      busy: _planning || _locating,
-                      onCancel: () => setState(() => _pick = _Picking.none),
-                      onPlace: (fromMe) => _placeEnd(fromMe: fromMe)),
-                  _ => SpotPanel(
-                      isHome: _pick == _Picking.home,
-                      busy: _planning,
-                      onCancel: () => setState(() => _pick = _Picking.none),
-                      onPlace: _placeSpot),
-                })),
+                alignment: Alignment.bottomCenter,
+                child: panel,
               )
             else
-              side(Alignment.bottomRight, DraggableScrollableSheet(
+              DraggableScrollableSheet(
                 controller: _panel,
                 initialChildSize: .24,
                 minChildSize: .15,
@@ -1427,7 +1450,7 @@ class _MapPageState extends State<MapPage> {
                   borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                   child: _list(scroll),
                 )),
-              )),
+              ),
           ]),
         ),
       ),

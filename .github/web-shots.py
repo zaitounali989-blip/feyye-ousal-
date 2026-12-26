@@ -22,11 +22,16 @@ with sync_playwright() as p:
             out.push(l.map(e=>e.tagName+'.'+(e.className.baseVal??e.className)+'#'+e.id+':'+getComputedStyle(e).pointerEvents).join(' > ')); r=l[0]&&l[0].shadowRoot; }
           return out.join(' || ') }'''
         log.write(f'{name} OVER {g.evaluate(over, [x, 166])}\n')
-        g.evaluate('''() => { for (const t of ['mousedown','mouseup','click']) addEventListener(t, e => console.log('EV '+t+' '+Math.round(e.clientX)+','+Math.round(e.clientY)+' '+e.composedPath().slice(0,4).map(n=>(n.tagName||'')+'.'+(n.className||'')).join(' < ')), true) }''')
         g.mouse.click(x, 166); g.wait_for_timeout(5000); shot('2-pick')
         g.mouse.click(x, 34); g.wait_for_timeout(1500)
         g.keyboard.type('Damour', delay=60); g.wait_for_timeout(6000); shot('3-search')
         g.mouse.click(x, 92); g.wait_for_timeout(6000); shot('4-found')
         g.mouse.click(x, h - 102); g.wait_for_timeout(18000); shot('5-routes')
+        c.close()
+    # L lawha lezem te7me l map ta7ta 3a kel ndafet shashe.
+    for w, h, ratio in [(390, 844, 1), (390, 844, 3), (412, 915, 2.625), (700, 800, 1)]:
+        c = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=ratio)
+        g = c.new_page(); g.goto(url); g.wait_for_timeout(15000)
+        log.write(f'check {w}x{h}@{ratio} OVER {g.evaluate(over, [w - 160, 166])}\n')
         c.close()
     log.close(); b.close()
