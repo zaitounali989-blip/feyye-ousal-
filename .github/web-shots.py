@@ -41,6 +41,17 @@ with sync_playwright() as p:
     g.mouse.click(195, 200); g.wait_for_timeout(2000)
     g.mouse.move(195, 640); g.mouse.down(); g.mouse.move(195, 250, steps=12); g.mouse.up(); g.wait_for_timeout(2500); t('6-sheet')
     c.close()
+    # Zoom 2arib: asma2 l shaweri3 w l ma7allet, w ba7es 3an sherke.
+    for scheme in ('light', 'dark'):
+        c = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, color_scheme=scheme)
+        g = c.new_page(); g.on('console', lambda m: log.write(f'shops {m.type}: {m.text}\n')); g.goto(url); g.wait_for_timeout(15000)
+        g.mouse.click(50, 36); g.wait_for_timeout(12000)
+        g.mouse.click(230, 36); g.wait_for_timeout(5000); g.mouse.click(230, 34); g.wait_for_timeout(1500)
+        g.keyboard.type('iisesolutions', delay=60); g.wait_for_timeout(6000); g.screenshot(path=f'shots/shops-{scheme}-1-search.png')
+        g.mouse.click(230, 92); g.wait_for_timeout(12000); g.screenshot(path=f'shots/shops-{scheme}-2-found.png')
+        g.mouse.move(195, 400); g.mouse.wheel(0, 250); g.wait_for_timeout(9000); g.screenshot(path=f'shots/shops-{scheme}-3-wider.png')
+        g.mouse.move(195, 400); g.mouse.down(); g.mouse.move(380, 420, steps=10); g.mouse.up(); g.wait_for_timeout(9000); g.screenshot(path=f'shots/shops-{scheme}-4-moved.png')
+        c.close()
     # 3atme, w tafasil awwal 2ate3.
     c = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, color_scheme='dark')
     g = c.new_page(); g.goto(url); g.wait_for_timeout(15000)

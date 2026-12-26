@@ -20,6 +20,7 @@ import 'models.dart';
 import 'net.dart';
 import 'search.dart';
 import 'settings.dart';
+import 'shops.dart';
 import 'theme.dart';
 import 'trip.dart';
 import 'update.dart';
@@ -619,6 +620,41 @@ class _MapPageState extends State<MapPage> {
     _seenMarks = {};
     _draw();
     if (_picking) _zoomForPicking();
+    _shopsFor = null;
+    _drawShops();
+  }
+
+  LatLngBounds? _shopsFor;
+
+  /// Bas li b shashtak (w shway 7awleha), men zoom 15 w tlou3.
+  Future<void> _drawShops() async {
+    final map = _map;
+    if (map == null || !_styleReady || (map.cameraPosition?.zoom ?? 0) < 14.7) return;
+    try {
+      final v = await map.getVisibleRegion();
+      final had = _shopsFor;
+      if (had != null &&
+          had.southwest.latitude <= v.southwest.latitude &&
+          had.southwest.longitude <= v.southwest.longitude &&
+          had.northeast.latitude >= v.northeast.latitude &&
+          had.northeast.longitude >= v.northeast.longitude &&
+          // Ba3d ma n2arreb ktir, l limit bi khalle ma7allet ne2sa.
+          had.northeast.latitude - had.southwest.latitude < 3 * (v.northeast.latitude - v.southwest.latitude)) {
+        return;
+      }
+      final dy = (v.northeast.latitude - v.southwest.latitude) * .3, dx = (v.northeast.longitude - v.southwest.longitude) * .3;
+      final area = LatLngBounds(
+          southwest: LatLng(v.southwest.latitude - dy, v.southwest.longitude - dx),
+          northeast: LatLng(v.northeast.latitude + dy, v.northeast.longitude + dx));
+      final all = await loadShops();
+      if (!mounted || _map != map || !_styleReady) return;
+      await map.setGeoJsonSource(shopSource, shopsAround(all,
+          south: area.southwest.latitude, north: area.northeast.latitude,
+          west: area.southwest.longitude, east: area.northeast.longitude));
+      _shopsFor = area;
+    } catch (e) {
+      debugPrint('shops: $e');
+    }
   }
 
   static Future<Uint8List> _dot(double ratio) async {
@@ -1398,6 +1434,10 @@ class _MapPageState extends State<MapPage> {
                         _Picking.from => tr('ابحث عن نقطة الانطلاق', 'Search for your start', 'Cherchez votre départ'),
                         _ => tr('ابحث عن وجهتك', 'Search for your destination', 'Cherchez votre destination'),
                       },
+                      near: () => _me ?? switch (_map?.cameraPosition?.target) {
+                        final at? => (lat: at.latitude, lng: at.longitude),
+                        _ => null,
+                      },
                       onPick: (p) {
                         if (_pick == _Picking.to) _found = p;
                         _map?.animateCamera(CameraUpdate.newLatLngZoom(
@@ -1451,6 +1491,7 @@ class _MapPageState extends State<MapPage> {
                   map.onSymbolTapped.add(_onSymbolTap);
                 },
                 onStyleLoadedCallback: _onStyleLoaded,
+                onCameraIdle: _drawShops,
                 onMapClick: (_, at) {
                   if (_picking) _map?.animateCamera(CameraUpdate.newLatLng(at));
                 },

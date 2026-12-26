@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:feyye_ousal/alerts.dart';
 import 'package:feyye_ousal/directions.dart';
@@ -13,6 +14,7 @@ import 'package:feyye_ousal/map_style.dart';
 import 'package:feyye_ousal/models.dart';
 import 'package:feyye_ousal/search.dart';
 import 'package:feyye_ousal/settings.dart';
+import 'package:feyye_ousal/shops.dart';
 import 'package:feyye_ousal/trip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -57,9 +59,9 @@ void main() {
       ],
     }))) as Map<String, dynamic>;
     final layers = out['layers'] as List;
-    expect(layers.length, 3);
-    expect(layers[1]['paint']['line-color'], '#FBDD8E');
-    expect(layers[2]['layout']['text-field'][0], 'coalesce');
+    expect(layers.length, 4);
+    expect(layers[2]['paint']['line-color'], '#FBDD8E');
+    expect(layers[3]['layout']['text-field'][0], 'coalesce');
   });
 
   group('my route', () {
@@ -149,6 +151,29 @@ void main() {
     expect(layers.length, 2);
     expect(layers[0]['paint']['background-color'], '#1E2730');
     expect(layers[1]['layout']['text-field'][1], ['get', 'name:en']);
+  });
+
+  group('shops', () {
+    final all = parseShops(File('assets/places.tsv').readAsStringSync());
+    String first(String q) => findShops(all, q, near: (lat: 33.87, lng: 35.51)).first.name;
+    test('the whole list reads', () => expect(all.length, greaterThan(35000)));
+    test('company found however it is typed', () {
+      for (final q in ['iisesolutions', 'IIS E-Solutions', 'iis e solutions', 'i.i.s e solutions']) {
+        expect(first(q), startsWith('IIS E-Solutions'));
+      }
+    });
+    test('name plus area', () => expect(first('spinneys saida'), 'Spinneys Saida'));
+    test('nothing for nonsense', () => expect(findShops(all, 'zzqqxxkk'), isEmpty));
+    test('only what is on screen', () {
+      final f = shopsAround(all, south: 33.89, north: 33.90, west: 35.48, east: 35.49)['features'] as List;
+      expect(f.length, inInclusiveRange(20, 350));
+    });
+    test('an area with that name comes before shops, twins once', () {
+      const at = (lat: 33.896, lng: 35.482);
+      final shops = [Shop('Hamra Cafe', '', '', 'cafe', at, 1), Shop('Books', '', '', 'shop', at, 1)];
+      final found = mergeFound('hamra', shops, [Place('Books', '', at, 16.5), Place('Hamra', '', at, 15)]);
+      expect(found.map((p) => p.name), ['Hamra', 'Hamra Cafe', 'Books']);
+    });
   });
 
   group('directions', () {

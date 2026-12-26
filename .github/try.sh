@@ -39,6 +39,8 @@ tap 'قطع على طريقك'; sleep 25; s 5-opened
 # Zerr l bayt: byes2al 3an l mawke3, w ba3da l tari2.
 adb emu geo fix 35.4955 33.8720; tap '"البيت"'; s 6-home-permission; tap 'While using'
 adb emu geo fix 35.4955 33.8720; sleep 25; s 7-home-route
+# L ma7allet w asma2 l shaweri3 3al Android.
+tap '"البيت"'; adb shell input keyevent BACK; sleep 3; s 8-back
 cat server.txt | grep closures
 adb logcat -d | grep -E "flutter|FATAL|WM-|Workmanager" | tail -60 > shots/log.txt
 exit 0

@@ -6,14 +6,35 @@ import 'package:http/http.dart' as http;
 
 import 'net.dart';
 import 'settings.dart';
+import 'shops.dart';
 import 'theme.dart';
 import 'trip.dart';
 
 class Place {
-  Place(this.name, this.area, this.spot, this.zoom);
+  Place(this.name, this.area, this.spot, this.zoom, {this.rough = false, this.shop = false});
   final String name, area;
+
+  /// L mawke3 ta2ribe (wast l manta2a), w iza houwe ma7al aw sherke.
+  final bool rough, shop;
   final Spot spot;
   final double zoom;
+}
+
+/// L manate2 li esma metel l kelme bel awwal, ba3da l ma7allet, ba3da l be2e.
+List<Place> mergeFound(String text, List<Shop> shops, List<Place> streets) {
+  final q = squash(text);
+  // "Khalde" bi raje3 "خلدة": l esem ma byetshebah, bas awwal natije hiye l manta2a.
+  final one = !text.trim().contains(' ') || !shops.any((s) => s.keys.any((k) => k.startsWith(q)));
+  bool area(Place p) => p.zoom < 16 && (squash(p.name).startsWith(q) || (one && identical(p, streets.first)));
+  final mine = [for (final s in shops) Place(s.name, s.area, s.spot, 17, rough: s.rough, shop: true)];
+  final out = <Place>[];
+  for (final p in [...streets.where(area), ...mine, ...streets.where((p) => !area(p))]) {
+    final twin = out.any((o) =>
+        squash(o.name) == squash(p.name) &&
+        metersBetween(o.spot.lat, o.spot.lng, p.spot.lat, p.spot.lng) < 300);
+    if (!twin) out.add(p);
+  }
+  return out.take(14).toList();
 }
 
 /// Photon (komoot): ba7es free 3a data OpenStreetMap, la isti3mel ma32oul.
@@ -59,7 +80,8 @@ List<Place> parsePlaces(String body) {
 }
 
 class PlaceSearch extends StatefulWidget {
-  const PlaceSearch({super.key, required this.hint, required this.onPick});
+  const PlaceSearch({super.key, required this.hint, required this.onPick, this.near});
+  final Spot? Function()? near;
   final String hint;
   final ValueChanged<Place> onPick;
 
@@ -98,8 +120,12 @@ class _PlaceSearchState extends State<PlaceSearch> {
     }
     setState(() => _busy = true);
     _wait = Timer(Duration(milliseconds: now ? 0 : 500), () async {
+      final shops = findShops(await loadShops(), q, near: widget.near?.call());
+      if (!mounted || turn != _turn) return;
+      // L ma7allet men l telephone, fa bi baynou fawran.
+      if (shops.isNotEmpty) setState(() => _found = mergeFound(q, shops, const []));
       try {
-        final found = await searchPlaces(q);
+        final found = mergeFound(q, shops, await searchPlaces(q));
         if (!mounted || turn != _turn) return;
         setState(() {
           _found = found;
@@ -109,6 +135,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
       } catch (e) {
         debugPrint('search: $e');
         if (!mounted || turn != _turn) return;
+        if (shops.isNotEmpty) return setState(() => _busy = false);
         setState(() {
           _found = null;
           _error = tr('تعذّر البحث. تأكد من الإنترنت، أو حرّك الخريطة بيدك', 'Search failed. Check your internet, or move the map by hand', 'Recherche impossible. Vérifiez internet ou déplacez la carte');
@@ -195,13 +222,16 @@ class _PlaceSearchState extends State<PlaceSearch> {
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     child: Row(spacing: 12, children: [
-                      Icon(Icons.place_outlined, color: Sign.muted),
+                      Icon(p.shop ? Icons.storefront_outlined : Icons.place_outlined, color: Sign.muted),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(p.name,
                               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                           if (p.area.isNotEmpty)
-                            Text(p.area, style: TextStyle(fontSize: 14, color: Sign.muted)),
+                            Text(p.area, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Sign.muted)),
+                          if (p.rough)
+                            Text(tr('الموقع تقريبي، حرّك الخريطة إذا لزم', 'Approximate location, move the map if needed', 'Position approximative, déplacez la carte si besoin'),
+                                style: TextStyle(fontSize: 13, color: Sign.muted)),
                         ]),
                       ),
                     ]),

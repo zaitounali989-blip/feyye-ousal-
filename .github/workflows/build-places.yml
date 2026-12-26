@@ -1,0 +1,14 @@
+# Byetla3 assets/places.tsv (ma7allet w sherket Lebnen) bas nerja3 nseghlo b idna.
+name: Build places list
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  places:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q duckdb && python .github/build-places.py
+      - run: |
+          git add assets/places.tsv
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Update shops and companies" && git push || true
