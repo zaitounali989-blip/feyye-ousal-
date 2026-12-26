@@ -22,7 +22,7 @@ TextDirection _direction(String s) =>
 enum _Picking { none, report, home, work }
 
 /// 2ate3 3a tari2 l shakhes aw 2arib menno.
-typedef _Block = ({Hit hit, bool sure, String name, VoidCallback open});
+typedef _Block = ({Hit hit, bool sure, String name, String when, Object item, VoidCallback open});
 
 const _appLink =
     'https://github.com/zaitounali989-blip/feyye-ousal-/releases/download/latest/feyye-ousal.apk';
@@ -256,7 +256,7 @@ class _MapPageState extends State<MapPage> {
     final out = <_Block>[];
     for (final p in _points.where((p) => p.isClosed)) {
       final hit = hitOn(trip.route, lat: p.lat, lng: p.lng, road: p.road, isArea: p.isArea);
-      if (hit != null) out.add((hit: hit, sure: true, name: p.name, open: () => _showPoint(p)));
+      if (hit != null) out.add((hit: hit, sure: true, name: p.name, when: '${p.source}، ${timeAgo(p.publishedAt)}', item: p, open: () => _showPoint(p)));
     }
     for (final r in [..._reports, ..._tests]) {
       final hit = hitOn(trip.route, lat: r.lat, lng: r.lng, road: r.road);
@@ -264,7 +264,9 @@ class _MapPageState extends State<MapPage> {
         out.add((
           hit: hit,
           sure: r.isConfirmed,
-          name: 'تبليغ: ${reasons[r.reason] ?? ''}',
+          name: 'طريق مقطوعة: ${reasons[r.reason] ?? ''}',
+          when: '${_confirmations(r)}، ${timeAgo(r.lastAt)}',
+          item: r,
           open: () => _showReport(r)
         ));
       }
@@ -651,9 +653,9 @@ class _MapPageState extends State<MapPage> {
     return (
       color: sure ? Sign.red : const Color(0xFF9A5B00),
       title: switch (b) {
-        (hit: Hit.onRoute, sure: true, :final name, open: _) => 'قطع على طريقك: $name',
-        (hit: Hit.onRoute, sure: false, name: _, open: _) => 'تبليغ غير مؤكد على طريقك',
-        (hit: Hit.near, sure: _, :final name, open: _) => 'قطع قريب من طريقك: $name',
+        (hit: Hit.onRoute, sure: true, :final name, open: _, when: _, item: _) => 'قطع على طريقك: $name',
+        (hit: Hit.onRoute, sure: false, name: _, open: _, when: _, item: _) => 'تبليغ غير مؤكد على طريقك',
+        (hit: Hit.near, sure: _, :final name, open: _, when: _, item: _) => 'قطع قريب من طريقك: $name',
       },
       detail: blocks.length > 1 ? 'و${blocks.length - 1} غيره على طريقك أو قربها. $all' : all
     );
@@ -673,7 +675,7 @@ class _MapPageState extends State<MapPage> {
     final blocks = _blocks(trip);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 0),
         child: Row(children: [
           const Expanded(
               child: Text('طريقك بين البيت والعمل',
@@ -701,7 +703,7 @@ class _MapPageState extends State<MapPage> {
         RoadRow(
           mark: b.sure ? Mark.closed : Mark.pending,
           title: b.name,
-          subtitle: '${b.hit == Hit.onRoute ? 'على طريقك' : 'قرب طريقك'}${b.sure ? '' : '، غير مؤكد'}',
+          subtitle: '${b.hit == Hit.onRoute ? 'على طريقك' : 'قرب طريقك'}، ${b.when}',
           onTap: b.open,
         ),
       const Divider(height: 17, color: Sign.line, indent: 20, endIndent: 20),
@@ -710,8 +712,11 @@ class _MapPageState extends State<MapPage> {
 
   Widget _list(ScrollController scroll) {
     final now = DateTime.now();
-    final points = _points;
-    final reports = [..._reports, ..._tests];
+    // Li 3a tari2ak byotla3o fo2, fa ma mnkarreron hon.
+    final trip = _trip;
+    final mine = {if (trip != null) for (final b in _blocks(trip)) b.item};
+    final points = _points.where((p) => !mine.contains(p)).toList();
+    final reports = [..._reports, ..._tests].where((r) => !mine.contains(r)).toList();
     final alerts = [
       for (final a in _news?.alerts ?? const <NewsAlert>[])
         if (a.expiresAt.isAfter(now)) a,
@@ -730,7 +735,7 @@ class _MapPageState extends State<MapPage> {
         child: FilledButton(onPressed: _startReport, child: const Text('بلّغ عن طريق مقطوعة')),
       ),
       _tripTile(),
-      if (points.isEmpty && reports.isEmpty && alerts.isEmpty)
+      if (trip == null && points.isEmpty && reports.isEmpty && alerts.isEmpty)
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 12, 20, 12),
           child: Text('عند وصول خبر أو تبليغ، تظهر الطريق هنا وعلى الخريطة.',
