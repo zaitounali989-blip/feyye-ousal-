@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'settings.dart';
 import 'theme.dart';
 
 /// Lawhet tari2: lawn wa7ad w khat abyad men jouwwa.
@@ -12,14 +13,14 @@ class RoadSign extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedContainer(
         duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.all(4),
+        padding: EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(14),
-          boxShadow: const [BoxShadow(color: Color(0x40102030), blurRadius: 14, offset: Offset(0, 4))],
+          boxShadow: [BoxShadow(color: Color(0x40102030), blurRadius: 14, offset: Offset(0, 4))],
         ),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(4, 6, 14, 12),
+          padding: EdgeInsetsDirectional.fromSTEB(14, 6, 4, 12),
           decoration: BoxDecoration(
             border: Border.all(color: Colors.white, width: 2),
             borderRadius: BorderRadius.circular(10),
@@ -33,7 +34,7 @@ enum Mark { closed, open, pending }
 
 /// Nafs l rmouz 3al map w bel list.
 class MarkPainter extends CustomPainter {
-  const MarkPainter(this.mark);
+  MarkPainter(this.mark);
   final Mark mark;
 
   static void draw(Canvas canvas, double size, Mark mark) {
@@ -95,13 +96,13 @@ class RoadRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Row(spacing: 14, children: [
-            CustomPaint(size: const Size.square(34), painter: MarkPainter(mark)),
+            CustomPaint(size: Size.square(34), painter: MarkPainter(mark)),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.4)),
-                Text(subtitle, style: const TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+                Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.4)),
+                Text(subtitle, style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
               ]),
             ),
           ]),
@@ -126,16 +127,16 @@ class _ReportPanelState extends State<ReportPanel> {
   @override
   Widget build(BuildContext context) => Material(
         elevation: 12,
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        color: Sign.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 14),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('حرّك الخريطة حتى تصير العلامة على الطريق',
+              Text(tr('حرّك الخريطة حتى تصير العلامة على الطريق', 'Move the map until the marker is on the road', "Déplacez la carte jusqu'à placer le repère sur la route"),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.4)),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Wrap(spacing: 8, runSpacing: 4, children: [
                 for (final e in reasons.entries)
                   ChoiceChip(
@@ -146,14 +147,14 @@ class _ReportPanelState extends State<ReportPanel> {
                         fontFamily: 'Plex',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: _reason == e.key ? Colors.white : Sign.ink),
-                    selectedColor: Sign.blue,
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: _reason == e.key ? Sign.blue : const Color(0xFFB9C2CB)),
+                        color: _reason == e.key ? Colors.white : Sign.text),
+                    selectedColor: Sign.button,
+                    backgroundColor: Sign.surface,
+                    side: BorderSide(color: _reason == e.key ? Sign.button : Sign.muted),
                     onSelected: (_) => setState(() => _reason = e.key),
                   ),
               ]),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Row(spacing: 10, children: [
                 Expanded(
                   flex: 2,
@@ -166,10 +167,10 @@ class _ReportPanelState extends State<ReportPanel> {
                             await widget.onSend(_reason!);
                             if (mounted) setState(() => _sending = false);
                           },
-                    child: Text(_reason == null ? 'اختر السبب' : 'بلّغ'),
+                    child: Text(_reason == null ? tr('اختر السبب', 'Choose a reason', 'Choisissez la raison') : tr('بلّغ', 'Report', 'Signaler')),
                   ),
                 ),
-                Expanded(child: OutlinedButton(onPressed: widget.onCancel, child: const Text('إلغاء'))),
+                Expanded(child: OutlinedButton(onPressed: widget.onCancel, child: Text(tr('إلغاء', 'Cancel', 'Annuler')))),
               ]),
             ]),
           ),
@@ -179,7 +180,7 @@ class _ReportPanelState extends State<ReportPanel> {
 
 /// Ta7did l bayt aw l shoghol.
 class SpotPanel extends StatelessWidget {
-  const SpotPanel(
+  SpotPanel(
       {super.key, required this.isHome, required this.busy, required this.onCancel, required this.onPlace});
   final bool isHome, busy;
   final VoidCallback onCancel, onPlace;
@@ -187,33 +188,33 @@ class SpotPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         elevation: 12,
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        color: Sign.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 14),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(isHome ? 'أين بيتك؟' : 'أين عملك؟',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
-              const Text('ابحث عنه فوق، ثم حرّك الخريطة إذا لزم حتى تصير العلامة فوقه.', style: TextStyle(fontSize: 16, height: 1.6)),
-              const SizedBox(height: 6),
-              const Text(
-                  'يُحفظ المكانان على هاتفك فقط. كلمات البحث تُرسل إلى خدمة Photon، ولحساب الطريق نرسل موقعاً مقرّباً (نحو 100 متر) إلى خدمة OpenStreetMap الألمانية.',
+              Text(isHome ? tr('أين بيتك؟', 'Where is your home?', 'Où est votre maison ?') : tr('أين عملك؟', 'Where do you work?', 'Où travaillez-vous ?'),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
+              Text(tr('ابحث عنه فوق، ثم حرّك الخريطة إذا لزم حتى تصير العلامة فوقه.', 'Search for it above, then move the map if needed until the marker is on it.', 'Cherchez en haut, puis déplacez la carte si besoin pour placer le repère dessus.'), style: TextStyle(fontSize: 16, height: 1.6)),
+              SizedBox(height: 6),
+              Text(
+                  tr('يُحفظ المكانان على هاتفك فقط. كلمات البحث تُرسل إلى خدمة Photon، ولحساب الطريق نرسل موقعاً مقرّباً (نحو 100 متر) إلى خدمة OpenStreetMap الألمانية.', 'Both places are saved on your phone only. Search words go to the Photon service, and to work out the route we send a rounded location (about 100 m) to the German OpenStreetMap service.', 'Les deux lieux restent sur votre téléphone. Les mots cherchés vont au service Photon et, pour le trajet, une position arrondie (environ 100 m) va au service OpenStreetMap allemand.'),
                   style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Row(spacing: 10, children: [
                 Expanded(
                   flex: 2,
                   child: FilledButton(
                       onPressed: busy ? null : onPlace,
                       child: Text(busy
-                          ? 'جارٍ حساب الطريق'
+                          ? tr('جارٍ حساب الطريق', 'Working out the route', 'Calcul du trajet')
                           : isHome
-                              ? 'هذا بيتي'
-                              : 'هذا عملي')),
+                              ? tr('هذا بيتي', 'This is my home', 'Ma maison est ici')
+                              : tr('هذا عملي', 'This is my work', 'Mon travail est ici'))),
                 ),
-                Expanded(child: OutlinedButton(onPressed: onCancel, child: const Text('إلغاء'))),
+                Expanded(child: OutlinedButton(onPressed: onCancel, child: Text(tr('إلغاء', 'Cancel', 'Annuler')))),
               ]),
             ]),
           ),

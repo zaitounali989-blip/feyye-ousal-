@@ -9,7 +9,7 @@ const ROAD = /\b(roads?|highways?|streets?|bridges?|intersections?|traffic|tunne
 const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|(قطع|اقفال|اغلاق|اغلق|اقفل|قطعوا|يقطعون|تقطع|تسكير) .*(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع)|(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع).* (?:ال)?(مقطوع|مقفل|مغلق|مسكر|قطعت|اقفلت|اغلقت)/;
 const OPEN = /\b(reopen(s|ed)?|re opened|cleared|(remain(s|ed)?|is|are|now) (fully )?open|unblocked|passable)\b|(اعاد[هة]|اعيد|يعيد|تم|اعاد الجيش) فتح|فتح (?:ال)?(?:طريق|طرق|سير|اوتو?ستراد|جسر)|فتحت|سالك/;
 // 7ake 3an niye, amr, su2al aw l mosta2bal: mesh khabar enno sar.
-const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|؟|دعوات|سيارات? الاسعاف|(?<!\p{L})(دعا|دعت|يدعو|ندعو|غدا|نفى|نفت|ينفي|تنفي|سيتم|سوف|لن|يحاول|يحاولون|محاوله|محاولة|تحضيرات|لقطع|لاقفال|لاعاده|لاعادة|كانت|(?<!من )قبل|تهديد|هدد|يهدد|تعليق|رفض|يرفض|مرفوض|ندين|يدين|دان|استنكر|يستنكر|نستنكر|ينتقد|انتقد|منع|لمنع|كاذب|مضلل|مفبرك|شائعه|شائعة|اشاعه|اشاعة|قديمه|قديمة|ارشيف)(?!\p{L})|لا صح|غير صحيح|ليس صحيح/u;
+const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|؟|دعوات|سيارات? الاسعاف|(?<!\p{L})(دعا|دعت|يدعو|ندعو|غدا|نفى|نفت|ينفي|تنفي|سيتم|سوف|لن|يحاول|يحاولون|محاوله|محاولة|تحضيرات|لقطع|لاقفال|لاعاده|لاعادة|كانت|(?<!من )قبل|تهديد|هدد|يهدد|تعليق|رفض|يرفض|مرفوض|ندين|يدين|دان|استنكر|يستنكر|نستنكر|ينتقد|انتقد|منع|لمنع|كاذب|مضلل|مفبرك|شائعه|شائعة|اشاعه|اشاعة|قديمه|قديمة|ارشيف)(?!\p{L})|خط احمر|لا صح|غير صحيح|ليس صحيح/u;
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}\\p{N}])';
@@ -24,7 +24,7 @@ const matchers = places
 
 export function findPlaces(text) {
   // "fi ettijeh Zahle": Zahle hiye l wejha, mesh mawke3 l 2ate3.
-  let rest = normalize(text).replace(/(?:في |ب)?اتجاه \p{L}+|(?<!\p{L})(?:نحو|toward|towards) \p{L}+/gu, ' # ');
+  let rest = normalize(text).replace(/الحمرا بلازا/g, ' # ').replace(/(?:في |ب)?اتجاه \p{L}+|(?<!\p{L})(?:نحو|toward|towards) \p{L}+/gu, ' # ');
   const found = new Map();
   for (const { place, re } of matchers) {
     rest = rest.replace(re, () => { found.set(place.id, place); return ' # '; });

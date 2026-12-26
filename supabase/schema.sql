@@ -127,3 +127,5 @@ select cron.schedule('fetch-news', '*/10 * * * *', $$
     body := '{}'::jsonb,
     timeout_milliseconds := 60000
   )$$);
+
+-- L archive: shuf migration "closure_archive" b Supabase (closure_log, private.log_point, save_news, get_history).

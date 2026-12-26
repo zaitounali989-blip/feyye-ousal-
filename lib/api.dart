@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'history.dart';
 import 'models.dart';
 
 // Hawde byejo men GitHub Actions (--dart-define), mesh maktoubin bel code.
@@ -32,6 +33,9 @@ class Api {
     if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}');
     return NewsData.fromJson(jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
   }
+
+  static Future<History> history(int days) async => History.fromJson(
+      jsonDecode(await _rpc('get_history', {'p_days': days})) as Map<String, dynamic>);
 
   static Future<List<UserReport>> reports() async {
     if (!reportsEnabled) return const [];

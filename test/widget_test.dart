@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:feyye_ousal/history.dart';
 import 'package:feyye_ousal/map_style.dart';
 import 'package:feyye_ousal/models.dart';
 import 'package:feyye_ousal/search.dart';
+import 'package:feyye_ousal/settings.dart';
 import 'package:feyye_ousal/trip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -105,5 +107,45 @@ void main() {
     expect(found.map((p) => p.name), ['الحمرا', 'شارع بلس 5']);
     expect(found.first.area, 'بيروت');
     expect(found.first.spot.lat, 33.896);
+  });
+
+  test('archive: today, repeats and three languages', () {
+    Map<String, dynamic> e(String id, DateTime closed, [DateTime? opened]) => {
+          'id': id, 'name': 'سليم سلام', 'closedAt': closed.toUtc().toIso8601String(),
+          'lastNewsAt': closed.toUtc().toIso8601String(), 'openedAt': opened?.toUtc().toIso8601String(),
+          'source': 'لبنان24', 'title': 't', 'url': 'u',
+        };
+    final noon = DateTime(2026, 12, 26, 12);
+    final h = History.fromJson({
+      'since': null,
+      'events': [
+        e('khalde', noon.subtract(const Duration(hours: 1))),
+        e('salim-salam', DateTime(2026, 12, 25, 23, 15), DateTime(2026, 12, 26, 2)),
+        e('salim-salam', DateTime(2026, 12, 22, 21)),
+        e('ring', DateTime(2026, 12, 10)),
+      ],
+    });
+    expect(h.today(noon).length, 2);
+    expect(h.times('salim-salam', 7, noon), 2);
+    expect(h.lastDays(7, noon).length, 3);
+    expect(todaySummary(h.today(noon)), 'طريقان في أخبار القطع اليوم. أعيد فتح: 1.');
+    settings.lang = AppLang.en;
+    expect(h.events[1].name, 'Salim Salam');
+    expect(closedCount(3), '3 closed roads');
+    settings.lang = AppLang.ar;
+  });
+
+  test('dark map style recolours land and labels', () {
+    final out = jsonDecode(quietStyle(jsonEncode({
+      'layers': [
+        {'id': 'background', 'type': 'background'},
+        {'id': 'natural_earth', 'type': 'raster'},
+        {'id': 'label_city', 'type': 'symbol', 'source-layer': 'place', 'layout': <String, dynamic>{}},
+      ],
+    }), dark: true, lang: 'en')) as Map<String, dynamic>;
+    final layers = out['layers'] as List;
+    expect(layers.length, 2);
+    expect(layers[0]['paint']['background-color'], '#1A222A');
+    expect(layers[1]['layout']['text-field'][1], ['get', 'name:en']);
   });
 }

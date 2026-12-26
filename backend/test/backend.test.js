@@ -151,3 +151,10 @@ for (const [text, want] of [
   ['الرئيس سلام عبر منصة X: إغلاق طرق بيروت وحرق زيتونها ونخيلها لن يعيد شبرا محتلا', { general: false }],
   ['البطريرك الراعي: أشكّ بلبنانيّة من يقفل الطرقات ويحرق الأشجار', { general: false }],
 ]) test(`lebanon24: ${text}`, () => assert.deepEqual(run(text), want));
+
+test('opinions and look-alike names from the archive', () => {
+  assert.deepEqual(run('إقفال طريق المطار "خط أحمر" و"القليعات" ليس بديلاً له'), { general: false });
+  assert.deepEqual(run('إعادة فتح اوتوستراد زحلة- الكرك عند نقطة الحمرا بلازا باتجاه الفرزل- رياق'), { general: false, riyaq: 'open' });
+  assert.equal(run('طريق المطار قُطعت.. تحركات مستمرّة')['airport-road'], 'closed');
+  assert.equal(run('مُحتجون يقطعون الطريق عند مثلث خلدة').khalde, 'closed');
+});

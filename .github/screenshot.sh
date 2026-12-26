@@ -17,19 +17,17 @@ sleep 40
 adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q 'responding' && tap 'Wait'
 s 1-start
 # Wad3 l tajribe awwal: l test ma lezem yeb3at report 7a2i2e.
-tap 'وضع التجربة'
+tap 'الإعدادات'; s 1a-settings; tap 'وضع التجربة'; sleep 2
 adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q 'هاتفك فقط' || { echo 'test mode is off, stopping'; exit 0; }
-adb emu geo fix 35.4955 33.8860
-tap 'موقعي'; s 1b-permission; tap 'While using'; adb emu geo fix 35.4956 33.8861; sleep 8; s 1c-me
+tap 'ملخص اليوم'; sleep 4; s 2-today; tap '7 أيام'; sleep 2; s 3-week
+adb shell input keyevent BACK; sleep 2
 tap 'حدّد بيتك'; sleep 3
-adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; s 2-search
-adb shell input tap 540 340; sleep 6; s 2b-home
-tap 'هذا بيتي'
-adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; s 2c-search
-adb shell input tap 540 340; sleep 6
-tap 'هذا عملي'; sleep 9; s 3-route
-tap 'بلّغ عن'; sleep 4; s 4-report
-tap 'احتجاج'; tap 'بلّغ'; sleep 5
-for i in 1 2; do tap 'تجربة، '; sleep 2; tap 'ما زالت'; done; sleep 4; s 5-blocked
-adb shell input swipe 540 1900 540 900 300; sleep 3; s 6-list
+adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6
+adb shell input tap 540 340; sleep 6; tap 'هذا بيتي'
+adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6
+adb shell input tap 540 340; sleep 6; tap 'هذا عملي'; sleep 9
+tap 'اسمع الوضع'; sleep 2; s 4-voice
+tap 'الإعدادات'; tap 'داكن'; sleep 2; s 5-dark-settings; tap 'English'; sleep 2
+adb shell input keyevent BACK; sleep 10; s 6-dark-en
+tap 'Settings'; tap 'Français'; tap 'Clair'; adb shell input keyevent BACK; sleep 9; s 7-light-fr
 P=$(adb shell pidof com.feyyeousal.feyye_ousal); adb logcat -d --pid=$P | grep -E "flutter|Mbgl|FATAL" | tail -60 > shots/log.txt

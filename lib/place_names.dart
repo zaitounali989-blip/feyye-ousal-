@@ -1,0 +1,21 @@
+/// Asma2 l amaken bel latin (English w français). L 3arabe jeye men l server.
+const latinNames = {
+  'ring': 'Ring Bridge', 'bechara-khoury': 'Bechara El Khoury', 'tayouneh': 'Tayouneh',
+  'galerie-semaan': 'Galerie Semaan', 'kfarshima': 'Kfarshima', 'hazmieh': 'Hazmieh',
+  'sainte-therese': 'Sainte Thérèse, Hadath', 'hadath': 'Hadath', 'old-airport-road': 'Old Airport Road',
+  'cocodi': 'Cocodi', 'ziad-rahbani': 'Ziad Rahbani Highway', 'burj-murr': 'Burj El Murr',
+  'hamra': 'Hamra Street', 'ain-mreisseh': 'Ain El Mreisseh', 'salim-salam': 'Salim Salam',
+  'riad-solh': 'Riad El Solh', 'martyrs-square': "Martyrs' Square", 'cola': 'Cola',
+  'corniche-mazraa': 'Corniche El Mazraa', 'chevrolet': 'Chevrolet', 'sin-el-fil': 'Sin El Fil',
+  'dora': 'Dora', 'jal-el-dib': 'Jal El Dib', 'antelias': 'Antelias', 'nahr-el-kalb': 'Nahr El Kalb',
+  'zouk': 'Zouk', 'khalde': 'Khalde', 'naameh': 'Naameh', 'damour': 'Damour', 'jiyeh': 'Jiyeh',
+  'dahr-baidar': 'Dahr El Baidar', 'sofar': 'Sofar', 'bhamdoun': 'Bhamdoun', 'chtaura': 'Chtaura',
+  'taalabaya': 'Taalabaya', 'riyaq': 'Riyaq', 'twaite': 'Touaite', 'jalala': 'Jalala',
+  'nahr-el-mot': 'Nahr El Mot', 'mirna-chalouhi': 'Mirna Chalouhi', 'salome': 'Saloumeh, Dekwaneh',
+  'ouzai': 'Ouzai', 'choueifat': 'Choueifat', 'safir-bridge': 'Sfeir Bridge', 'qasqas': 'Qasqas',
+  'aisha-bakkar': 'Aicha Bakkar', 'jisr-wati': 'Jisr El Wati', 'metn-express': 'Metn Expressway',
+  'kantari': 'Kantari', 'achrafieh-bridge': 'Achrafieh Bridge', 'barja': 'Barja',
+  'airport-road': 'Airport Road', 'masnaa': 'Masnaa', 'aley': 'Aley', 'baabda': 'Baabda',
+  'jounieh': 'Jounieh', 'jbeil': 'Jbeil', 'batroun': 'Batroun', 'tripoli': 'Tripoli', 'halba': 'Halba',
+  'saida': 'Saida', 'tyre': 'Tyre', 'nabatieh': 'Nabatieh', 'zahle': 'Zahle', 'baalbek': 'Baalbek',
+};

@@ -4,11 +4,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'settings.dart';
 import 'theme.dart';
 import 'trip.dart';
 
 class Place {
-  const Place(this.name, this.area, this.spot, this.zoom);
+  Place(this.name, this.area, this.spot, this.zoom);
   final String name, area;
   final Spot spot;
   final double zoom;
@@ -23,6 +24,7 @@ Future<List<Place>> searchPlaces(String text) async {
     'bbox': '35.05,33.04,36.65,34.70',
     'lat': '33.87',
     'lon': '35.52',
+    if (settings.lang != AppLang.ar) 'lang': 'en',
   });
   final res = await http.get(uri, headers: {
     'User-Agent': 'FeyyeOusal/0.6 (com.feyyeousal.feyye_ousal)',
@@ -34,7 +36,7 @@ Future<List<Place>> searchPlaces(String text) async {
 List<Place> parsePlaces(String body) {
   final out = <Place>[];
   final seen = <String>{};
-  for (final f in (jsonDecode(body) as Map)['features'] as List? ?? const []) {
+  for (final f in (jsonDecode(body) as Map)['features'] as List? ?? []) {
     final p = (f as Map)['properties'] as Map;
     if (p['countrycode'] != 'LB') continue;
     final at = f['geometry']['coordinates'] as List;
@@ -45,7 +47,7 @@ List<Place> parsePlaces(String body) {
     final area = {
       for (final k in ['street', 'district', 'city', 'county', 'state'])
         if (text(k) case final v? when v != name) v,
-    }.take(3).join('، ');
+    }.take(3).join(sep);
     if (!seen.add('$name|$area')) continue;
     out.add(Place(
       name,
@@ -110,7 +112,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
         if (!mounted || turn != _turn) return;
         setState(() {
           _found = null;
-          _error = 'تعذّر البحث. تأكد من الإنترنت، أو حرّك الخريطة بيدك';
+          _error = tr('تعذّر البحث. تأكد من الإنترنت، أو حرّك الخريطة بيدك', 'Search failed. Check your internet, or move the map by hand', 'Recherche impossible. Vérifiez internet ou déplacez la carte');
           _busy = false;
         });
       }
@@ -145,7 +147,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
         90;
     return Material(
       elevation: 6,
-      color: Colors.white,
+      color: Sign.surface,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -155,33 +157,33 @@ class _PlaceSearchState extends State<PlaceSearch> {
           onChanged: _changed,
           onSubmitted: (v) => _changed(v, now: true),
           textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 17),
+          style: TextStyle(fontSize: 17),
           decoration: InputDecoration(
             hintText: widget.hint,
-            hintStyle: const TextStyle(color: Sign.muted),
+            hintStyle: TextStyle(color: Sign.muted),
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 16),
-            prefixIcon: const Icon(Icons.search, color: Sign.blue),
+            contentPadding: EdgeInsets.symmetric(vertical: 16),
+            prefixIcon: Icon(Icons.search, color: Sign.accent),
             suffixIcon: _busy
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.all(14),
                     child: SizedBox.square(
                         dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5)))
                 : _text.text.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'امسح', onPressed: _clear, icon: const Icon(Icons.close)),
+                        tooltip: tr('امسح', 'Clear', 'Effacer'), onPressed: _clear, icon: Icon(Icons.close)),
           ),
         ),
         if (_error != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: Text(_error!, style: const TextStyle(fontSize: 15)),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 14),
+            child: Text(_error!, style: TextStyle(fontSize: 15)),
           ),
         if (found != null && found.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: Text('لا نتيجة. جرّب اسم الحي أو الضيعة أو معلم قريب، ثم حرّك الخريطة',
+            child: Text(tr('لا نتيجة. جرّب اسم الحي أو الضيعة أو معلم قريب، ثم حرّك الخريطة', 'No results. Try the neighbourhood, village or a nearby landmark, then move the map', 'Aucun résultat. Essayez le quartier, le village ou un repère proche, puis déplacez la carte'),
                 style: TextStyle(fontSize: 15, height: 1.5)),
           ),
         if (found != null && found.isNotEmpty)
@@ -192,15 +194,15 @@ class _PlaceSearchState extends State<PlaceSearch> {
                 InkWell(
                   onTap: () => _pick(p),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     child: Row(spacing: 12, children: [
-                      const Icon(Icons.place_outlined, color: Sign.muted),
+                      Icon(Icons.place_outlined, color: Sign.muted),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(p.name,
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                           if (p.area.isNotEmpty)
-                            Text(p.area, style: const TextStyle(fontSize: 14, color: Sign.muted)),
+                            Text(p.area, style: TextStyle(fontSize: 14, color: Sign.muted)),
                         ]),
                       ),
                     ]),

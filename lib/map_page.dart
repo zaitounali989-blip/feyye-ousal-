@@ -6,14 +6,17 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'history.dart';
 import 'map_style.dart';
 import 'models.dart';
 import 'search.dart';
+import 'settings.dart';
 import 'theme.dart';
 import 'trip.dart';
 import 'widgets.dart';
@@ -30,7 +33,10 @@ const _appLink =
     'https://github.com/zaitounali989-blip/feyye-ousal-/releases/download/latest/feyye-ousal.apk';
 
 class MapPage extends StatefulWidget {
-  const MapPage({super.key});
+  const MapPage({super.key, required this.dark, required this.lang});
+
+  final bool dark;
+  final AppLang lang;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -38,7 +44,7 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> {
   NewsData? _news;
-  List<UserReport> _reports = const [];
+  List<UserReport> _reports = [];
   final List<UserReport> _tests = [];
   int _testId = 0;
   bool _failed = false, _loading = false, _planning = false, _testMode = false;
@@ -50,31 +56,110 @@ class _MapPageState extends State<MapPage> {
   bool _locating = false;
 
   String? _style;
+  int _styleTurn = 0;
+  CameraPosition _camera = CameraPosition(target: LatLng(33.862, 35.515), zoom: 11.5);
+  History? _history;
+  final _tts = FlutterTts();
+  bool _speaking = false;
   MapLibreMapController? _map;
   bool _styleReady = false;
-  List<String> _roadLayers = const [];
+  List<String> _roadLayers = [];
   Future<void> _drawing = Future.value();
-  List<NewsPoint> _shownPoints = const [];
-  List<UserReport> _shownReports = const [];
+  List<NewsPoint> _shownPoints = [];
+  List<UserReport> _shownReports = [];
 
   @override
   void initState() {
     super.initState();
-    loadStyle().then((s) {
-      if (mounted) setState(() => _style = s);
-    });
+    _loadStyle();
+    _tts
+      ..setCompletionHandler(_stoppedSpeaking)
+      ..setCancelHandler(_stoppedSpeaking)
+      ..setErrorHandler((_) => _stoppedSpeaking());
+    _loadHistory();
     Trip.load().then((t) {
       if (!mounted || t == null) return;
       setState(() => _trip = t);
       _draw();
     });
     _refresh();
-    _timer = Timer.periodic(const Duration(minutes: 2), (_) => _refresh());
+    _timer = Timer.periodic(const Duration(minutes: 2), (t) {
+      _refresh();
+      if (t.tick % 5 == 0) _loadHistory();
+    });
+  }
+
+  @override
+  void didUpdateWidget(MapPage old) {
+    super.didUpdateWidget(old);
+    if (old.dark == widget.dark && old.lang == widget.lang) return;
+    // Map jdide bi lawn aw logha jdide, w bi nafs l matra7.
+    _camera = _map?.cameraPosition ?? _camera;
+    _styleReady = false;
+    _map = null;
+    _style = null;
+    _loadStyle();
+    if (_speaking) _tts.stop();
+  }
+
+  Future<void> _loadStyle() async {
+    final turn = ++_styleTurn;
+    final style = await loadStyle(dark: widget.dark, lang: widget.lang.name);
+    if (mounted && turn == _styleTurn) setState(() => _style = style);
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final h = await Api.history(31);
+      if (mounted) setState(() => _history = h);
+    } catch (e) {
+      debugPrint('history: $e');
+    }
+  }
+
+  void _stoppedSpeaking() {
+    if (mounted) setState(() => _speaking = false);
+  }
+
+  /// By2oul l wad3 bel sawt, metel l lawha bel zabet.
+  Future<void> _speak() async {
+    if (_speaking) {
+      await _tts.stop();
+      return _stoppedSpeaking();
+    }
+    final codes = switch (settings.lang) {
+      AppLang.ar => ['ar', 'ar-SA', 'ar-EG', 'ar-XA'],
+      AppLang.en => ['en-US', 'en-GB'],
+      AppLang.fr => ['fr-FR', 'fr-CA'],
+    };
+    String? code;
+    for (final c in codes) {
+      if (await _tts.isLanguageAvailable(c) == true) {
+        code = c;
+        break;
+      }
+    }
+    if (code == null) {
+      return _say(tr('لا صوت عربي على هذا الهاتف. نزّله من إعدادات تحويل النص إلى كلام',
+          'This phone has no English voice. Add one in the text-to-speech settings',
+          'Pas de voix française sur ce téléphone. Ajoutez-la dans les réglages de synthèse vocale'));
+    }
+    final answer = _answer();
+    final trip = _trip;
+    final names = [
+      if (trip != null) for (final b in _blocks(trip)) b.name,
+      if (trip == null) for (final p in _points.where((p) => p.isClosed)) p.name,
+    ].toSet().take(6);
+    await _tts.setLanguage(code);
+    if (!mounted) return;
+    setState(() => _speaking = true);
+    await _tts.speak([answer.title, ...names, ?answer.detail].join('. '));
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _tts.stop();
     super.dispose();
   }
 
@@ -126,7 +211,7 @@ class _MapPageState extends State<MapPage> {
   Future<void> _open(String url) async {
     final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)
         .catchError((_) => false);
-    if (!ok && mounted) _say('تعذّر فتح الرابط');
+    if (!ok && mounted) _say(tr('تعذّر فتح الرابط', 'Could not open the link', "Impossible d'ouvrir le lien"));
   }
 
   // ---- Reports ----
@@ -154,15 +239,15 @@ class _MapPageState extends State<MapPage> {
     setState(() => _locating = true);
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        return _say('الموقع مطفأ في الهاتف. شغّله ثم حاول مجدداً');
+        return _say(tr('الموقع مطفأ في الهاتف. شغّله ثم حاول مجدداً', 'Location is off on this phone. Turn it on and try again', 'La localisation est désactivée. Activez-la puis réessayez'));
       }
       var allowed = await Geolocator.checkPermission();
       if (allowed == LocationPermission.denied) allowed = await Geolocator.requestPermission();
       if (allowed == LocationPermission.denied || allowed == LocationPermission.deniedForever) {
-        return _say('اسمح للتطبيق باستعمال الموقع من إعدادات الهاتف');
+        return _say(tr('اسمح للتطبيق باستعمال الموقع من إعدادات الهاتف', 'Allow location for this app in your phone settings', "Autorisez la localisation pour l'application dans les réglages"));
       }
       final at = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
+          locationSettings: LocationSettings(
               accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
       if (!mounted) return;
       setState(() => _me = (lat: at.latitude, lng: at.longitude));
@@ -170,10 +255,10 @@ class _MapPageState extends State<MapPage> {
       await _map?.animateCamera(
           CameraUpdate.newLatLngZoom(LatLng(at.latitude, at.longitude), 15.5));
       // L tashwish 3al GPS bi Lebnen momken y7ott l shakhes b matra7 tene.
-      if (at.accuracy > 150) _say('الموقع تقريبي. حرّك الخريطة إذا لزم');
+      if (at.accuracy > 150) _say(tr('الموقع تقريبي. حرّك الخريطة إذا لزم', 'This location is approximate. Move the map if needed', 'Position approximative. Déplacez la carte si besoin'));
     } catch (e) {
       debugPrint('locate: $e');
-      if (mounted) _say('تعذّر تحديد موقعك. حاول في مكان مكشوف');
+      if (mounted) _say(tr('تعذّر تحديد موقعك. حاول في مكان مكشوف', 'Could not find your location. Try in the open', 'Position introuvable. Essayez à ciel ouvert'));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -187,7 +272,7 @@ class _MapPageState extends State<MapPage> {
 
   Future<void> _submit(String reason) async {
     final target = _map?.cameraPosition?.target;
-    if (target == null) return _say('انتظر حتى تظهر الخريطة');
+    if (target == null) return _say(tr('انتظر حتى تظهر الخريطة', 'Wait for the map to appear', "Attendez l'affichage de la carte"));
     final (at, road) = await _snap(target);
     if (!mounted) return;
     if (_testMode) {
@@ -197,11 +282,11 @@ class _MapPageState extends State<MapPage> {
             id: --_testId, lat: at.latitude, lng: at.longitude, reason: reason, road: road));
       });
       _draw();
-      _say('تجربة على هاتفك فقط. اضغط على العلامة لتأكيدها');
+      _say(tr('تجربة على هاتفك فقط. اضغط على العلامة لتأكيدها', 'A test on your phone only. Tap the sign to confirm it', 'Un essai sur votre téléphone. Touchez le panneau pour confirmer'));
       return;
     }
     setState(() => _pick = _Picking.none);
-    await _send(() => Api.submit(at.latitude, at.longitude, reason, road), 'شكراً، وصل التبليغ');
+    await _send(() => Api.submit(at.latitude, at.longitude, reason, road), tr('شكراً، وصل التبليغ', 'Thank you, report sent', 'Merci, signalement envoyé'));
   }
 
   Future<void> _send(Future<void> Function() action, String done) async {
@@ -210,7 +295,7 @@ class _MapPageState extends State<MapPage> {
       if (mounted) _say(done);
       await _refresh();
     } catch (_) {
-      if (mounted) _say('لم يصل التبليغ. تأكد من الإنترنت وحاول مجدداً');
+      if (mounted) _say(tr('لم يصل التبليغ. تأكد من الإنترنت وحاول مجدداً', 'The report was not sent. Check your internet and try again', "Le signalement n'est pas parti. Vérifiez internet et réessayez"));
     }
   }
 
@@ -223,7 +308,7 @@ class _MapPageState extends State<MapPage> {
 
   Future<void> _placeSpot() async {
     final at = _map?.cameraPosition?.target;
-    if (at == null) return _say('انتظر حتى تظهر الخريطة');
+    if (at == null) return _say(tr('انتظر حتى تظهر الخريطة', 'Wait for the map to appear', "Attendez l'affichage de la carte"));
     final spot = (lat: at.latitude, lng: at.longitude);
     if (_pick == _Picking.home) {
       setState(() {
@@ -234,7 +319,7 @@ class _MapPageState extends State<MapPage> {
     }
     final home = _home!;
     if (metersBetween(home.lat, home.lng, spot.lat, spot.lng) < 300) {
-      return _say('العمل قريب جداً من البيت. حرّك الخريطة إلى مكان عملك');
+      return _say(tr('العمل قريب جداً من البيت. حرّك الخريطة إلى مكان عملك', 'Work is too close to home. Move the map to your workplace', 'Le travail est trop près de la maison. Déplacez la carte'));
     }
     setState(() => _planning = true);
     try {
@@ -248,11 +333,11 @@ class _MapPageState extends State<MapPage> {
       _draw();
       _showRoute(trip);
       _say(trip.routes.length > 1
-          ? 'هل هذه طريقك؟ إن لم تكن، اضغط «طريق أخرى»'
-          : 'حُفظت طريقك');
+          ? tr('هل هذه طريقك؟ إن لم تكن، اضغط «طريق أخرى»', 'Is this your route? If not, tap “Other route”', 'Est-ce votre trajet ? Sinon, touchez « Autre trajet »')
+          : tr('حُفظت طريقك', 'Route saved', 'Trajet enregistré'));
     } catch (e) {
       debugPrint('trip: $e');
-      if (mounted) _say('تعذّر حساب الطريق. تأكد من الإنترنت وحاول مجدداً');
+      if (mounted) _say(tr('تعذّر حساب الطريق. تأكد من الإنترنت وحاول مجدداً', 'Could not work out the route. Check your internet and try again', 'Trajet introuvable. Vérifiez internet et réessayez'));
     } finally {
       if (mounted) setState(() => _planning = false);
     }
@@ -290,7 +375,7 @@ class _MapPageState extends State<MapPage> {
     final out = <_Block>[];
     for (final p in _points.where((p) => p.isClosed)) {
       final hit = hitOn(trip.route, lat: p.lat, lng: p.lng, road: p.road, isArea: p.isArea);
-      if (hit != null) out.add((hit: hit, sure: true, name: p.name, when: '${p.source}، ${timeAgo(p.publishedAt)}', item: p, open: () => _showPoint(p)));
+      if (hit != null) out.add((hit: hit, sure: true, name: p.name, when: '${sourceName(p.source)}$sep${timeAgo(p.publishedAt)}', item: p, open: () => _showPoint(p)));
     }
     for (final r in [..._reports, ..._tests]) {
       final hit = hitOn(trip.route, lat: r.lat, lng: r.lng, road: r.road);
@@ -298,8 +383,8 @@ class _MapPageState extends State<MapPage> {
         out.add((
           hit: hit,
           sure: r.isConfirmed,
-          name: 'طريق مقطوعة: ${reasons[r.reason] ?? ''}',
-          when: '${r.isTest ? 'تجربة، ' : ''}${_confirmations(r)}، ${timeAgo(r.lastAt)}',
+          name: closedBecause(r.reason),
+          when: '${r.isTest ? '${tr('تجربة', 'Test', 'Essai')}$sep' : ''}${_confirmations(r)}$sep${timeAgo(r.lastAt)}',
           item: r,
           open: () => _showReport(r)
         ));
@@ -317,17 +402,17 @@ class _MapPageState extends State<MapPage> {
     final t = at.toLocal();
     final text = [
       title,
-      '$source، ${t.day}/${t.month} الساعة ${two(t.hour)}:${two(t.minute)}',
-      'المكان (تقريبي): https://maps.google.com/?q=${lat.toStringAsFixed(4)},${lng.toStringAsFixed(4)}',
-      if (url != null) 'الخبر: $url',
+      '$source$sep${t.day}/${t.month} ${two(t.hour)}:${two(t.minute)}',
+      '${tr('المكان (تقريبي)', 'Place (approximate)', 'Lieu (approximatif)')}: https://maps.google.com/?q=${lat.toStringAsFixed(4)},${lng.toStringAsFixed(4)}',
+      if (url != null) '${tr('الخبر', 'News', 'Info')}: $url',
       '',
-      'تأكد قبل أن تنطلق. من تطبيق «فيي أوصل؟»: $_appLink',
+      '${tr('تأكد قبل أن تنطلق. من تطبيق «فيي أوصل؟»', 'Check before you go. From the app “Feyye Ousal?”', 'Vérifiez avant de partir. Via l’application « Feyye Ousal ? »')}: $_appLink',
     ].join('\n');
     return _open('https://wa.me/?text=${Uri.encodeComponent(text)}');
   }
 
   Widget _shareButton(VoidCallback onPressed) => OutlinedButton.icon(
-      onPressed: onPressed, icon: const Icon(Icons.share), label: const Text('أرسل على واتساب'));
+      onPressed: onPressed, icon: Icon(Icons.share), label: Text(tr('أرسل على واتساب', 'Send on WhatsApp', 'Envoyer sur WhatsApp')));
 
   /// A2rab tari2 3al map la hal no2ta, w shi 300 metr menno men kel jehe.
   Future<(LatLng, RoadLines)> _snap(LatLng at) async {
@@ -486,7 +571,7 @@ class _MapPageState extends State<MapPage> {
       if (trip != null)
         LineOptions(
             geometry: [for (final p in trip.route) LatLng(p[0], p[1])],
-            lineColor: '#0B4EA2',
+            lineColor: widget.dark ? '#6FA5EA' : '#0B4EA2',
             lineWidth: 5,
             lineOpacity: .75,
             lineJoin: 'round'),
@@ -530,23 +615,23 @@ class _MapPageState extends State<MapPage> {
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: Sign.surface,
         barrierColor: Colors.black26,
         builder: (_) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
                 Row(spacing: 14, children: [
-                  CustomPaint(size: const Size.square(48), painter: MarkPainter(mark)),
+                  CustomPaint(size: Size.square(48), painter: MarkPainter(mark)),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(title,
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
-                      Text(state, style: const TextStyle(fontSize: 15, color: Sign.muted)),
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
+                      Text(state, style: TextStyle(fontSize: 15, color: Sign.muted)),
                     ]),
                   ),
                 ]),
@@ -563,18 +648,24 @@ class _MapPageState extends State<MapPage> {
       p.isClosed ? Mark.closed : Mark.open,
       p.name,
       !live
-          ? 'انتهت صلاحية هذه المعلومة'
-          : '${p.isClosed ? 'مقطوعة' : 'أعيد فتحها'} بحسب ${p.source}، ${timeAgo(p.publishedAt)}',
+          ? tr('انتهت صلاحية هذه المعلومة', 'This information has expired', 'Cette information a expiré')
+          : '${stateOf(p)}$sep${sourceName(p.source)}$sep${timeAgo(p.publishedAt)}',
       [
         Text(p.title,
-            textDirection: _direction(p.title), style: const TextStyle(fontSize: 16, height: 1.6)),
-        Text(p.isArea ? 'الخبر يذكر المنطقة، لا طريقاً محددة.' : 'الموقع على الخريطة تقريبي.',
-            style: const TextStyle(fontSize: 14, color: Sign.muted)),
-        FilledButton(onPressed: () => _open(p.url), child: Text('اقرأ الخبر على ${p.source}')),
+            textDirection: _direction(p.title), style: TextStyle(fontSize: 16, height: 1.6)),
+        Text(p.isArea ? tr('الخبر يذكر المنطقة، لا طريقاً محددة.', 'The news names the area, not a specific road.', 'La presse cite la zone, pas une route précise.') : tr('الموقع على الخريطة تقريبي.', 'The place on the map is approximate.', 'La position sur la carte est approximative.'),
+            style: TextStyle(fontSize: 14, color: Sign.muted)),
+        if (_history?.times(p.id, 7, DateTime.now()) case final n? when n > 1)
+          Text(
+              tr('انقطعت ${times(n)} في آخر 7 أيام، بحسب الأخبار.',
+                  'Closed ${times(n)} in the last 7 days, according to the news.',
+                  'Coupée ${times(n)} ces 7 derniers jours, selon la presse.'),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        FilledButton(onPressed: () => _open(p.url), child: Text(tr('اقرأ الخبر على ${p.source}', 'Read it on ${sourceName(p.source)}', 'Lire sur ${sourceName(p.source)}'))),
         if (live)
           _shareButton(() => _whatsApp(
-              p.isClosed ? '🔴 ${p.name}: مقطوعة' : '🟢 ${p.name}: أعيد فتحها',
-              'بحسب ${p.source}',
+              '${p.isClosed ? '🔴' : '🟢'} ${p.name}: ${stateOf(p)}',
+              sourceName(p.source),
               p.publishedAt,
               p.lat,
               p.lng,
@@ -601,33 +692,33 @@ class _MapPageState extends State<MapPage> {
       }
       // B wad3 l tajribe ma byetla3 shi 3al server.
       if (_testMode) {
-        _say('هذا تبليغ حقيقي. أوقف وضع التجربة لتؤكده');
+        _say(tr('هذا تبليغ حقيقي. أوقف وضع التجربة لتؤكده', 'This is a real report. Turn off test mode to confirm it', 'Signalement réel. Désactivez le mode test pour le confirmer'));
         return;
       }
-      _send(() => Api.vote(r.id, closed: closed), 'شكراً على التأكيد');
+      _send(() => Api.vote(r.id, closed: closed), tr('شكراً على التأكيد', 'Thank you for confirming', 'Merci pour la confirmation'));
     }
 
     _sheet(
       _markOf(r),
-      'طريق مقطوعة: ${reasons[r.reason] ?? ''}',
-      '${_confirmations(r)}، ${timeAgo(r.lastAt)}',
+      closedBecause(r.reason),
+      '${_confirmations(r)}$sep${timeAgo(r.lastAt)}',
       [
         if (r.isTest)
-          const Text('تجربة: كل ضغطة تأكيد تُحسب كشخص جديد.',
+          Text(tr('تجربة: كل ضغطة تأكيد تُحسب كشخص جديد.', 'Test: each tap counts as a new person.', 'Essai : chaque appui compte comme une nouvelle personne.'),
               style: TextStyle(fontSize: 14, color: Sign.muted)),
         Row(spacing: 10, children: [
           Expanded(
               child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: Sign.red),
                   onPressed: () => vote(true),
-                  child: const Text('ما زالت مقطوعة'))),
+                  child: Text(tr('ما زالت مقطوعة', 'Still closed', 'Toujours coupée')))),
           Expanded(
-              child: OutlinedButton(onPressed: () => vote(false), child: const Text('فُتحت'))),
+              child: OutlinedButton(onPressed: () => vote(false), child: Text(tr('فُتحت', 'Reopened', 'Rouverte')))),
         ]),
         if (!r.isTest)
           _shareButton(() => _whatsApp(
-              '${r.isConfirmed ? '🔴' : '🟡'} طريق مقطوعة: ${reasons[r.reason] ?? ''}',
-              r.isConfirmed ? 'أكّدها ${r.confirmations} أشخاص' : 'تبليغ غير مؤكد',
+              '${r.isConfirmed ? '🔴' : '🟡'} ${closedBecause(r.reason)}',
+              _confirmations(r),
               r.lastAt,
               r.lat,
               r.lng)),
@@ -636,57 +727,167 @@ class _MapPageState extends State<MapPage> {
   }
 
   String _confirmations(UserReport r) =>
-      r.isConfirmed ? 'أكّدها ${r.confirmations} أشخاص' : 'غير مؤكدة (${r.confirmations} من 3)';
+      r.isConfirmed
+          ? tr('أكّدها ${r.confirmations} أشخاص', 'Confirmed by ${r.confirmations} people', 'Confirmée par ${r.confirmations} personnes')
+          : tr('غير مؤكدة (${r.confirmations} من 3)', 'Unconfirmed (${r.confirmations} of 3)', 'Non confirmée (${r.confirmations} sur 3)');
 
   // ---- UI ----
 
-  Widget _verdict() {
+  /// Li mbayyan 3al lawha w li byen2al bel sawt.
+  ({Color color, String title, String? detail}) _answer() {
     final now = DateTime.now();
     final news = _news;
     final closed = _points.where((p) => p.isClosed).length +
         [..._reports, ..._tests].where((r) => r.isConfirmed).length;
-    final checked = news?.lastSuccessAt == null ? null : 'آخر فحص ${timeAgo(news!.lastSuccessAt!, now)}';
+    final checked = news?.lastSuccessAt == null ? null : tr('آخر فحص ${timeAgo(news!.lastSuccessAt!, now)}', 'Checked ${timeAgo(news.lastSuccessAt!, now)}', 'Vérifié ${timeAgo(news.lastSuccessAt!, now)}');
     // Ma mn2oul "salke" abadan: 3adam wjoud khabar mesh ya3ne tari2 mafto7a.
     final (Color color, String title, String? detail) = closed > 0
-        ? (Sign.red, closedCount(closed), _failed ? 'تعذّر التحديث، قد تكون المعلومات قديمة' : checked)
+        ? (Sign.red, closedCount(closed), _failed ? tr('تعذّر التحديث، قد تكون المعلومات قديمة', 'Could not update, this may be old', 'Mise à jour impossible, infos peut-être anciennes') : checked)
         : news == null
             ? _failed
-                ? (Sign.ink, 'تعذّر تحميل الأخبار', 'تأكد من الإنترنت ثم حدّث')
-                : (Sign.blue, 'جارٍ تحميل الأخبار', null)
+                ? (Sign.ink, tr('تعذّر تحميل الأخبار', 'Could not load the news', 'Impossible de charger les infos'), tr('تأكد من الإنترنت ثم حدّث', 'Check your internet, then refresh', 'Vérifiez internet puis actualisez'))
+                : (Sign.blue, tr('جارٍ تحميل الأخبار', 'Loading news', 'Chargement des infos'), null)
             : news.isStale(now)
-                ? (Sign.ink, 'الأخبار لا تصل حالياً', checked ?? 'لا نعرف حال الطرقات الآن')
-                : (Sign.blue, 'لا خبر عن طرقات مقطوعة', 'هذا لا يعني أن طريقك سالكة. ${checked ?? ''}');
+                ? (Sign.ink, tr('الأخبار لا تصل حالياً', 'News is not coming in', 'Les infos n’arrivent pas'), checked ?? tr('لا نعرف حال الطرقات الآن', 'We do not know the state of the roads now', 'État des routes inconnu pour le moment'))
+                : (Sign.blue, tr('لا خبر عن طرقات مقطوعة', 'No news of closed roads', 'Aucune coupure signalée'), '${tr('هذا لا يعني أن طريقك سالكة.', 'That does not mean your road is clear.', 'Cela ne veut pas dire que la route est libre.')} ${checked ?? ''}');
     final answer = news == null || news.isStale(now) ? null : _tripAnswer(closed, checked);
+    return (color: answer?.color ?? color, title: answer?.title ?? title, detail: answer?.detail ?? detail);
+  }
+
+  Widget _verdict() {
+    final (:color, :title, :detail) = _answer();
     return RoadSign(
-      color: answer?.color ?? color,
+      color: color,
       child: Semantics(
         liveRegion: true,
         child: DefaultTextStyle.merge(
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: Colors.white),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Expanded(
-                  child: Text('فيي أوصل؟', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+              Expanded(
+                  child: Text(tr('فيي أوصل؟', 'Feyye Ousal?', 'Feyye Ousal ?'),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
               IconButton(
-                tooltip: 'وضع التجربة',
-                color: _testMode ? Sign.amber : Colors.white,
-                onPressed: _toggleTest,
-                icon: Icon(_testMode ? Icons.science : Icons.science_outlined),
+                tooltip: tr('اسمع الوضع', 'Listen', 'Écouter'),
+                color: Colors.white,
+                onPressed: _speak,
+                icon: Icon(_speaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
               ),
               IconButton(
-                tooltip: 'تحديث',
+                tooltip: tr('تحديث', 'Refresh', 'Actualiser'),
                 color: Colors.white,
                 disabledColor: Colors.white54,
                 onPressed: _loading ? null : _refresh,
-                icon: const Icon(Icons.refresh),
+                icon: Icon(Icons.refresh),
+              ),
+              IconButton(
+                tooltip: tr('الإعدادات', 'Settings', 'Réglages'),
+                color: _testMode ? Sign.amber : Colors.white,
+                onPressed: _openSettings,
+                icon: Icon(Icons.tune),
               ),
             ]),
-            Text(answer?.title ?? title, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700, height: 1.3)),
-            if (answer?.detail ?? detail case final d?)
-              Text(d, style: const TextStyle(fontSize: 14, height: 1.5)),
+            Text(title, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w700, height: 1.3)),
+            if (detail case final d?)
+              Text(d, style: TextStyle(fontSize: 14, height: 1.5)),
           ]),
         ),
       ),
+    );
+  }
+
+  void _openSettings() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheet) => ListenableBuilder(
+          listenable: settings,
+          builder: (_, _) => ColoredBox(
+            color: Sign.surface,
+            child: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(tr('اللغة', 'Language', 'Langue'),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Sign.text)),
+                    SizedBox(height: 8),
+                    SegmentedButton<AppLang>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: AppLang.ar, label: Text('العربية')),
+                        ButtonSegment(value: AppLang.en, label: Text('English')),
+                        ButtonSegment(value: AppLang.fr, label: Text('Français')),
+                      ],
+                      selected: {settings.lang},
+                      onSelectionChanged: (v) => settings.setLang(v.first),
+                    ),
+                    SizedBox(height: 20),
+                    Text(tr('المظهر', 'Appearance', 'Apparence'),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Sign.text)),
+                    SizedBox(height: 8),
+                    SegmentedButton<ThemeMode>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                            value: ThemeMode.system,
+                            label: Text(tr('حسب الهاتف', 'Phone', 'Téléphone'))),
+                        ButtonSegment(
+                            value: ThemeMode.light, label: Text(tr('فاتح', 'Light', 'Clair'))),
+                        ButtonSegment(
+                            value: ThemeMode.dark, label: Text(tr('داكن', 'Dark', 'Sombre'))),
+                      ],
+                      selected: {settings.theme},
+                      onSelectionChanged: (v) => settings.setTheme(v.first),
+                    ),
+                    SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('وضع التجربة', 'Test mode', 'Mode test'),
+                          style: TextStyle(color: Sign.text)),
+                      subtitle: Text(
+                          tr('جرّب التبليغ على هاتفك فقط، من دون أن يراه أحد',
+                              'Try reporting on your phone only, nobody else sees it',
+                              "Essayez un signalement sur votre téléphone, sans que personne ne le voie"),
+                          style: TextStyle(fontSize: 14, color: Sign.muted)),
+                      value: _testMode,
+                      onChanged: (_) {
+                        Navigator.pop(sheet);
+                        _toggleTest();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  void _openHistory() => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+          builder: (_) => HistoryPage(
+              load: () async {
+                final h = await Api.history(31);
+                _history = h;
+                return h;
+              },
+              onOpen: _open)));
+
+  Widget _summaryTile() {
+    final h = _history;
+    if (h == null) return SizedBox.shrink();
+    return ListTile(
+      contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      leading: Icon(Icons.today_outlined, color: Sign.accent),
+      title: Text(tr('ملخص اليوم', 'Today in short', "Résumé d'aujourd'hui"),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Sign.text)),
+      subtitle: Text(todaySummary(h.today(DateTime.now())),
+          style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+      onTap: _openHistory,
     );
   }
 
@@ -696,14 +897,14 @@ class _MapPageState extends State<MapPage> {
     if (trip == null) return null;
     final blocks = _blocks(trip);
     final all = [
-      if (closed > 0) 'في لبنان: ${closedCount(closed)}',
-      if (_failed) 'تعذّر التحديث، قد تكون المعلومات قديمة' else if (checked != null) checked,
+      if (closed > 0) '${tr('في لبنان', 'In Lebanon', 'Au Liban')}: ${closedCount(closed)}',
+      if (_failed) tr('تعذّر التحديث، قد تكون المعلومات قديمة', 'Could not update, this may be old', 'Mise à jour impossible, infos peut-être anciennes') else if (checked != null) checked,
     ].join('. ');
     if (blocks.isEmpty) {
       return (
         color: Sign.blue,
-        title: 'لا خبر عن قطع على طريقك',
-        detail: 'هذا لا يعني أنها سالكة. $all'
+        title: tr('لا خبر عن قطع على طريقك', 'No news of closures on your route', 'Aucune coupure signalée sur votre trajet'),
+        detail: '${tr('هذا لا يعني أنها سالكة.', 'That does not mean it is clear.', 'Cela ne veut pas dire qu’il est libre.')} $all'
       );
     }
     final b = blocks.first;
@@ -711,13 +912,13 @@ class _MapPageState extends State<MapPage> {
     return (
       color: sure ? Sign.red : const Color(0xFF9A5B00),
       title: switch (b) {
-        (hit: Hit.onRoute, sure: true, name: _, open: _, when: _, item: UserReport()) => 'طريقك مقطوعة',
-        (hit: Hit.onRoute, sure: true, :final name, open: _, when: _, item: _) => 'قطع على طريقك: $name',
-        (hit: Hit.onRoute, sure: false, name: _, open: _, when: _, item: _) => 'تبليغ غير مؤكد على طريقك',
-        (hit: Hit.near, sure: _, name: _, open: _, when: _, item: UserReport()) => 'تبليغ عن قطع قريب من طريقك',
-        (hit: Hit.near, sure: _, :final name, open: _, when: _, item: _) => 'قطع قريب من طريقك: $name',
+        (hit: Hit.onRoute, sure: true, name: _, open: _, when: _, item: UserReport()) => tr('طريقك مقطوعة', 'Your route is closed', 'Votre trajet est coupé'),
+        (hit: Hit.onRoute, sure: true, :final name, open: _, when: _, item: _) => tr('قطع على طريقك: $name', 'Closure on your route: $name', 'Coupure sur votre trajet : $name'),
+        (hit: Hit.onRoute, sure: false, name: _, open: _, when: _, item: _) => tr('تبليغ غير مؤكد على طريقك', 'Unconfirmed report on your route', 'Signalement non confirmé sur votre trajet'),
+        (hit: Hit.near, sure: _, name: _, open: _, when: _, item: UserReport()) => tr('تبليغ عن قطع قريب من طريقك', 'Closure reported near your route', 'Coupure signalée près de votre trajet'),
+        (hit: Hit.near, sure: _, :final name, open: _, when: _, item: _) => tr('قطع قريب من طريقك: $name', 'Closure near your route: $name', 'Coupure près de votre trajet : $name'),
       },
-      detail: blocks.length > 1 ? 'و${blocks.length - 1} غيره على طريقك أو قربها. $all' : all
+      detail: blocks.length > 1 ? '${tr('و${blocks.length - 1} غيره على طريقك أو قربها.', '${blocks.length - 1} more on or near your route.', '${blocks.length - 1} de plus sur le trajet ou à côté.')} $all' : all
     );
   }
 
@@ -725,45 +926,45 @@ class _MapPageState extends State<MapPage> {
     final trip = _trip;
     if (trip == null) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
         child: OutlinedButton.icon(
             onPressed: _startTrip,
-            icon: const Icon(Icons.home_work_outlined),
-            label: const Text('حدّد بيتك وعملك')),
+            icon: Icon(Icons.home_work_outlined),
+            label: Text(tr('حدّد بيتك وعملك', 'Set home and work', 'Définir maison et travail'))),
       );
     }
     final blocks = _blocks(trip);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 0),
+        padding: EdgeInsetsDirectional.fromSTEB(20, 8, 8, 0),
         child: Row(children: [
-          const Expanded(
-              child: Text('طريقك بين البيت والعمل',
+          Expanded(
+              child: Text(tr('طريقك بين البيت والعمل', 'Your home-work route', 'Votre trajet maison-travail'),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           if (trip.routes.length > 1)
-            TextButton(onPressed: _otherRoute, child: const Text('طريق أخرى')),
+            TextButton(onPressed: _otherRoute, child: Text(tr('طريق أخرى', 'Other route', 'Autre trajet'))),
           PopupMenuButton<VoidCallback>(
-            tooltip: 'خيارات الطريق',
+            tooltip: tr('خيارات الطريق', 'Route options', 'Options du trajet'),
             onSelected: (f) => f(),
             itemBuilder: (_) => [
-              PopupMenuItem(value: () => _showRoute(trip), child: const Text('أظهرها على الخريطة')),
-              PopupMenuItem(value: _startTrip, child: const Text('غيّر البيت والعمل')),
-              PopupMenuItem(value: _deleteTrip, child: const Text('احذفها من الهاتف')),
+              PopupMenuItem(value: () => _showRoute(trip), child: Text(tr('أظهرها على الخريطة', 'Show on the map', 'Voir sur la carte'))),
+              PopupMenuItem(value: _startTrip, child: Text(tr('غيّر البيت والعمل', 'Change home and work', 'Changer maison et travail'))),
+              PopupMenuItem(value: _deleteTrip, child: Text(tr('احذفها من الهاتف', 'Delete from this phone', 'Supprimer du téléphone'))),
             ],
           ),
         ]),
       ),
       if (blocks.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: Text('لا خبر عن قطع عليها أو قربها.',
+          child: Text(tr('لا خبر عن قطع عليها أو قربها.', 'No news of closures on it or near it.', 'Aucune coupure signalée dessus ou à proximité.'),
               style: TextStyle(fontSize: 14, color: Sign.muted)),
         ),
       for (final b in blocks)
         RoadRow(
           mark: b.sure ? Mark.closed : Mark.pending,
           title: b.name,
-          subtitle: '${b.hit == Hit.onRoute ? 'على طريقك' : 'قرب طريقك'}، ${b.when}',
+          subtitle: '${b.hit == Hit.onRoute ? tr('على طريقك', 'On your route', 'Sur votre trajet') : tr('قرب طريقك', 'Near your route', 'Près de votre trajet')}$sep${b.when}',
           onTap: b.open,
         ),
     ]);
@@ -785,59 +986,60 @@ class _MapPageState extends State<MapPage> {
         child: Container(
           width: 36,
           height: 4,
-          margin: const EdgeInsets.symmetric(vertical: 10),
+          margin: EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(color: const Color(0xFFC3CBD2), borderRadius: BorderRadius.circular(2)),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        child: FilledButton(onPressed: _startReport, child: const Text('بلّغ عن طريق مقطوعة')),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: FilledButton(onPressed: _startReport, child: Text(tr('بلّغ عن طريق مقطوعة', 'Report a closed road', 'Signaler une route coupée'))),
       ),
       _tripTile(),
+      _summaryTile(),
       if (trip == null && points.isEmpty && reports.isEmpty && alerts.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(20, 12, 20, 12),
-          child: Text('عند وصول خبر أو تبليغ، تظهر الطريق هنا وعلى الخريطة.',
+          child: Text(tr('عند وصول خبر أو تبليغ، تظهر الطريق هنا وعلى الخريطة.', 'When news or a report comes in, the road shows here and on the map.', 'Dès une info ou un signalement, la route apparaît ici et sur la carte.'),
               style: TextStyle(fontSize: 15, color: Sign.muted, height: 1.6)),
         ),
       for (final r in reports)
         RoadRow(
           mark: _markOf(r),
-          title: 'طريق مقطوعة: ${reasons[r.reason] ?? ''}',
-          subtitle: '${r.isTest ? 'تجربة، ' : ''}${_confirmations(r)}، ${timeAgo(r.lastAt, now)}',
+          title: closedBecause(r.reason),
+          subtitle: '${r.isTest ? '${tr('تجربة', 'Test', 'Essai')}$sep' : ''}${_confirmations(r)}$sep${timeAgo(r.lastAt, now)}',
           onTap: () => _goTo(r.lat, r.lng, () => _showReport(r)),
         ),
       for (final p in points)
         RoadRow(
           mark: p.isClosed ? Mark.closed : Mark.open,
           title: p.name,
-          subtitle: '${p.isClosed ? 'مقطوعة' : 'أعيد فتحها'}، ${p.source}، ${timeAgo(p.publishedAt, now)}',
+          subtitle: '${stateOf(p)}$sep${sourceName(p.source)}$sep${timeAgo(p.publishedAt, now)}',
           onTap: () => _goTo(p.lat, p.lng, () => _showPoint(p)),
         ),
       if (alerts.isNotEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
-          child: Text('أخبار بلا موقع محدد', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          child: Text(tr('أخبار بلا موقع محدد', 'News without an exact place', 'Infos sans lieu précis'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
       for (final a in alerts)
         InkWell(
           onTap: () => _open(a.url),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(a.title,
-                  textDirection: _direction(a.title), style: const TextStyle(fontSize: 16, height: 1.5)),
-              Text('${a.source}، ${timeAgo(a.publishedAt, now)}',
-                  style: const TextStyle(fontSize: 14, color: Sign.muted)),
+                  textDirection: _direction(a.title), style: TextStyle(fontSize: 16, height: 1.5)),
+              Text('${sourceName(a.source)}$sep${timeAgo(a.publishedAt, now)}',
+                  style: TextStyle(fontSize: 14, color: Sign.muted)),
             ]),
           ),
         ),
-      const Divider(height: 25, color: Sign.line, indent: 20, endIndent: 20),
+      Divider(height: 25, color: Sign.line, indent: 20, endIndent: 20),
       InkWell(
         onTap: () => _open('tel:1720'),
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Text('التطبيق ليس مصدراً رسمياً. للتأكد اتصل بغرفة التحكم المروري: 1720',
+          child: Text(tr('التطبيق ليس مصدراً رسمياً. للتأكد اتصل بغرفة التحكم المروري: 1720', 'This app is not an official source. To be sure, call the Traffic Management Center: 1720', 'Application non officielle. Pour vérifier, appelez le centre de gestion du trafic : 1720'),
               style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.6)),
         ),
       ),
@@ -849,7 +1051,7 @@ class _MapPageState extends State<MapPage> {
     final height = MediaQuery.sizeOf(context).height;
     final style = _style;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
+      value: (widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
       child: PopScope(
         canPop: !_picking,
         onPopInvokedWithResult: (didPop, _) {
@@ -861,8 +1063,9 @@ class _MapPageState extends State<MapPage> {
           body: Stack(children: [
             if (style != null)
               MapLibreMap(
+                key: ValueKey(style.hashCode),
                 styleString: style,
-                initialCameraPosition: const CameraPosition(target: LatLng(33.862, 35.515), zoom: 11.5),
+                initialCameraPosition: _camera,
                 minMaxZoomPreference: const MinMaxZoomPreference(6, 18),
                 trackCameraPosition: true,
                 rotateGesturesEnabled: false,
@@ -886,7 +1089,7 @@ class _MapPageState extends State<MapPage> {
                     height: 44,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.white54,
+                      color: widget.dark ? Colors.black38 : Colors.white54,
                       border: Border.all(
                           color: _pick == _Picking.report ? Sign.red : Sign.blue, width: 3),
                     ),
@@ -900,23 +1103,23 @@ class _MapPageState extends State<MapPage> {
               ),
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
                   if (!_picking) _verdict(),
                   if (_pick == _Picking.home || _pick == _Picking.work)
                     PlaceSearch(
                       key: ValueKey(_pick),
-                      hint: _pick == _Picking.home ? 'ابحث عن بيتك' : 'ابحث عن مكان عملك',
+                      hint: _pick == _Picking.home ? tr('ابحث عن بيتك', 'Search for your home', 'Cherchez votre maison') : tr('ابحث عن مكان عملك', 'Search for your workplace', 'Cherchez votre lieu de travail'),
                       onPick: (p) => _map?.animateCamera(CameraUpdate.newLatLngZoom(
                           LatLng(p.spot.lat, p.spot.lng), p.zoom)),
                     ),
                   if (_testMode)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                       decoration:
                           BoxDecoration(color: Sign.amber, borderRadius: BorderRadius.circular(8)),
-                      child: const Text('وضع التجربة: التبليغات على هاتفك فقط',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                      child: Text(tr('وضع التجربة: التبليغات على هاتفك فقط', 'Test mode: reports stay on your phone', 'Mode test : signalements sur votre téléphone seulement'),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Sign.ink)),
                     ),
                 ]),
               ),
@@ -926,18 +1129,18 @@ class _MapPageState extends State<MapPage> {
                 end: 12,
                 bottom: height * (_picking ? .36 : .26),
                 child: FloatingActionButton.small(
-                  tooltip: 'موقعي',
-                  backgroundColor: Colors.white,
-                  foregroundColor: Sign.blue,
+                  tooltip: tr('موقعي', 'My location', 'Ma position'),
+                  backgroundColor: Sign.surface,
+                  foregroundColor: Sign.accent,
                   onPressed: _locate,
                   child: _locating
-                      ? const SizedBox.square(
+                      ? SizedBox.square(
                           dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
-                      : const Icon(Icons.my_location),
+                      : Icon(Icons.my_location),
                 ),
               ),
             if (_picking && MediaQuery.viewInsetsOf(context).bottom > 0)
-              const SizedBox.shrink()
+              SizedBox.shrink()
             else if (_picking)
               Align(
                 alignment: Alignment.bottomCenter,
@@ -956,12 +1159,12 @@ class _MapPageState extends State<MapPage> {
                 minChildSize: .15,
                 maxChildSize: .72,
                 snap: true,
-                snapSizes: const [.24, .5],
+                snapSizes: [.24, .5],
                 builder: (_, scroll) => Material(
                   elevation: 12,
-                  color: Colors.white,
+                  color: Sign.surface,
                   clipBehavior: Clip.antiAlias,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                   child: _list(scroll),
                 ),
               ),

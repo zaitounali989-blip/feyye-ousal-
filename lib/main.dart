@@ -2,21 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'map_page.dart';
+import 'settings.dart';
 import 'theme.dart';
 
-void main() => runApp(const FeyyeOusalApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await settings.load();
+  runApp(const FeyyeOusalApp());
+}
 
 class FeyyeOusalApp extends StatelessWidget {
   const FeyyeOusalApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'فيي أوصل؟',
-        debugShowCheckedModeBanner: false,
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: buildTheme(),
-        home: const MapPage(),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) {
+          final dark = switch (settings.theme) {
+            ThemeMode.dark => true,
+            ThemeMode.light => false,
+            ThemeMode.system => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+          };
+          Sign.dark = dark;
+          return MaterialApp(
+            title: tr('فيي أوصل؟', 'Feyye Ousal?', 'Feyye Ousal ?'),
+            debugShowCheckedModeBanner: false,
+            locale: Locale(settings.lang.name),
+            supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: buildTheme(),
+            home: MapPage(dark: dark, lang: settings.lang),
+          );
+        },
       );
 }

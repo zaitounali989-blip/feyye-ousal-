@@ -1,3 +1,5 @@
+import 'settings.dart';
+
 typedef RoadLines = List<List<List<double>>>;
 
 RoadLines _road(Object? j) => [
@@ -10,7 +12,8 @@ RoadLines _road(Object? j) => [
 /// Mawke3 jeye men l akhbar (LBCI halla2, TMC ba3den).
 class NewsPoint {
   NewsPoint.fromJson(Map<String, dynamic> j)
-      : name = j['name'] as String,
+      : id = j['id'] as String? ?? '',
+        _name = j['name'] as String,
         lat = (j['lat'] as num).toDouble(),
         lng = (j['lng'] as num).toDouble(),
         isArea = j['area'] as bool? ?? false,
@@ -22,7 +25,8 @@ class NewsPoint {
         publishedAt = DateTime.parse(j['publishedAt'] as String),
         expiresAt = DateTime.parse(j['expiresAt'] as String);
 
-  final String name, source, title, url;
+  final String id, _name, source, title, url;
+  String get name => placeName(id, _name);
   final double lat, lng;
   final bool isArea, isClosed;
   final RoadLines road;
@@ -101,26 +105,51 @@ class UserReport {
   bool get isConfirmed => confirmations >= 3;
 }
 
-const reasons = {
-  'protest': 'احتجاج',
-  'accident': 'حادث',
-  'snow': 'ثلج',
-  'works': 'أشغال',
-  'other': 'غير ذلك',
+Map<String, String> get reasons => {
+  'protest': tr('احتجاج', 'Protest', 'Manifestation'),
+  'accident': tr('حادث', 'Accident', 'Accident'),
+  'snow': tr('ثلج', 'Snow', 'Neige'),
+  'works': tr('أشغال', 'Road works', 'Travaux'),
+  'other': tr('غير ذلك', 'Other', 'Autre'),
 };
 
 String timeAgo(DateTime t, [DateTime? now]) {
   final m = (now ?? DateTime.now()).difference(t).inMinutes;
-  if (m < 1) return 'الآن';
-  if (m < 60) return 'منذ $m د';
-  if (m < 1440) return 'منذ ${m ~/ 60} س ${m % 60} د';
-  return 'منذ أكثر من يوم';
+  if (m < 1) return tr('الآن', 'just now', "à l'instant");
+  if (m < 60) return tr('منذ $m د', '$m min ago', 'il y a $m min');
+  if (m < 1440) return tr('منذ ${m ~/ 60} س ${m % 60} د', '${m ~/ 60} h ${m % 60} min ago', 'il y a ${m ~/ 60} h ${m % 60} min');
+  return tr('منذ أكثر من يوم', 'over a day ago', "il y a plus d'un jour");
 }
 
 /// 3enwen l lawha: "3 طرقات مقطوعة".
 String closedCount(int n) => switch (n) {
-      1 => 'طريق واحدة مقطوعة',
-      2 => 'طريقان مقطوعتان',
-      >= 3 && <= 10 => '$n طرقات مقطوعة',
-      _ => '$n طريقاً مقطوعة',
+      1 => tr('طريق واحدة مقطوعة', '1 closed road', '1 route coupée'),
+      2 => tr('طريقان مقطوعتان', '2 closed roads', '2 routes coupées'),
+      >= 3 && <= 10 => tr('$n طرقات مقطوعة', '$n closed roads', '$n routes coupées'),
+      _ => tr('$n طريقاً مقطوعة', '$n closed roads', '$n routes coupées'),
+    };
+
+String closedBecause(String reason) {
+  final why = reasons[reason] ?? reasons['other']!;
+  return tr('طريق مقطوعة: $why', 'Road closed: $why', 'Route coupée : $why');
+}
+
+String stateOf(NewsPoint p) => p.isClosed
+    ? tr('مقطوعة', 'Closed', 'Coupée')
+    : tr('أعيد فتحها', 'Reopened', 'Rouverte');
+
+/// "3 طرقات"
+String roads(int n) => switch (n) {
+      1 => tr('طريق واحدة', '1 road', '1 route'),
+      2 => tr('طريقان', '2 roads', '2 routes'),
+      >= 3 && <= 10 => tr('$n طرقات', '$n roads', '$n routes'),
+      _ => tr('$n طريقاً', '$n roads', '$n routes'),
+    };
+
+/// "3 مرات"
+String times(int n) => switch (n) {
+      1 => tr('مرة', 'once', '1 fois'),
+      2 => tr('مرتان', 'twice', '2 fois'),
+      >= 3 && <= 10 => tr('$n مرات', '$n times', '$n fois'),
+      _ => tr('$n مرة', '$n times', '$n fois'),
     };

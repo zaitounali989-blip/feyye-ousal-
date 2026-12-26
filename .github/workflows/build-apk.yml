@@ -26,7 +26,8 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's/android:label="[^"]*"/android:label="فيي أوصل؟"/' $M
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"\/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"\/>\n    <application/' $M
-          grep -q 'permission.INTERNET' $M
+          sed -i '0,/<queries>/s//<queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE"\/><\/intent>/' $M
+          grep -q 'permission.INTERNET' $M && grep -q TTS_SERVICE $M
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp assets/icon/$d.png android/app/src/main/res/mipmap-$d/ic_launcher.png; done
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
