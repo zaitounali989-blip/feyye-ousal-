@@ -228,7 +228,7 @@ class _HistoryPageState extends State<HistoryPage> {
     return RoadRow(
       mark: e.openedAt != null ? Mark.open : (recent ? Mark.closed : Mark.near),
       title: title,
-      subtitle: '$state. ${sourceName(e.source)}',
+      subtitle: state,
       onTap: () => widget.onOpen(e.url),
     );
   }

@@ -16,6 +16,7 @@ import 'package:feyye_ousal/search.dart';
 import 'package:feyye_ousal/settings.dart';
 import 'package:feyye_ousal/shops.dart';
 import 'package:feyye_ousal/trip.dart';
+import 'package:feyye_ousal/voice.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -151,6 +152,26 @@ void main() {
     expect(layers.length, 2);
     expect(layers[0]['paint']['background-color'], '#1E2730');
     expect(layers[1]['layout']['text-field'][1], ['get', 'name:en']);
+  });
+
+  group('Lebanese voice', () {
+    const fresh = NewsState.fresh;
+    test('counts and names', () {
+      expect(lebanese(state: fresh, closed: ['خلدة'], checked: const Duration(minutes: 2)),
+          'في طريق وحدة مقطوعة: خلدة. آخر مرة فحصنا الأخبار من دقيقتين.');
+      expect(lebanese(state: fresh, closed: ['خلدة', 'سليم سلام']), 'في طريقين مقطوعين: خلدة، وسليم سلام.');
+      expect(lebanese(state: fresh, closed: ['ا', 'ب', 'ج']), startsWith('في تلات طرقات مقطوعة'));
+      expect(lebanese(state: fresh, closed: [for (var i = 0; i < 12; i++) '$i']), startsWith('في 12 طريق مقطوعة'));
+    });
+    test('your route', () {
+      expect(lebanese(state: fresh, closed: ['خلدة'], route: true, on: ['خلدة'], arrive: const Duration(minutes: 65)),
+          'انتبه! الطريق مقطوعة عند خلدة. بدك تقريباً ساعة وخمس دقايق لتوصل.');
+    });
+    test('never says a road is clear, and says when news is old', () {
+      expect(lebanese(state: fresh, closed: [], route: true), contains('ما بيعني إنها سالكة'));
+      expect(lebanese(state: NewsState.offline, closed: []), contains('ما منعرف وضع الطرقات'));
+      expect(lebanese(state: NewsState.failed, closed: ['خلدة']), contains('قديمة'));
+    });
   });
 
   group('shops', () {
