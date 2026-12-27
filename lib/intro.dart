@@ -29,6 +29,7 @@ class _IntroPageState extends State<IntroPage> {
 
   Future<void> _askLocation() async {
     if (_asking) return;
+    settings.noLocation = false;
     setState(() => _asking = true);
     try {
       if (await Geolocator.checkPermission() == LocationPermission.denied) {
@@ -89,9 +90,9 @@ class _IntroPageState extends State<IntroPage> {
                     _page(
                       IntroArt.location,
                       tr('من أين تنطلق؟', 'Where do you start from?', "D'où partez-vous ?"),
-                      tr('نستعمل موقعك فقط عندما تطلبه: لنريك أين أنت، ولنحسب الطريق من عندك.',
-                          'We use your location only when you ask: to show where you are, and to work out a route from there.',
-                          'Votre position sert seulement à votre demande : vous situer et calculer un trajet depuis chez vous.'),
+                      tr('لتفتح الخريطة عند مكانك مباشرة، ولنحسب الطريق من عندك عندما تطلبها.',
+                          'So the map opens right where you are, and we can work out a route from there when you ask.',
+                          "Pour que la carte s'ouvre là où vous êtes, et calculer un trajet depuis là quand vous le demandez."),
                     ),
                     _page(
                       IntroArt.trip,
@@ -136,7 +137,12 @@ class _IntroPageState extends State<IntroPage> {
                     maintainAnimation: true,
                     maintainState: true,
                     child: OutlinedButton(
-                        onPressed: last ? settings.finishIntro : _next,
+                        onPressed: last
+                            ? settings.finishIntro
+                            : () {
+                                settings.noLocation = true;
+                                _next();
+                              },
                         child: Text(last
                             ? tr('لاحقاً', 'Later', 'Plus tard')
                             : tr('ليس الآن', 'Not now', 'Pas maintenant'))),

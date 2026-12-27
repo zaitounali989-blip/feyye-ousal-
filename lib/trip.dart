@@ -9,6 +9,9 @@ import 'net.dart';
 
 typedef Spot = ({double lat, double lng});
 
+/// L tashwish 3al GPS bi 7ott l telephone barrat Lebnen.
+bool inLebanon(Spot s) => s.lat > 33.04 && s.lat < 34.70 && s.lng > 35.05 && s.lng < 36.65;
+
 double metersBetween(double lat1, double lng1, double lat2, double lng2) {
   final x = (lng2 - lng1) * cos((lat1 + lat2) * pi / 360);
   return sqrt(x * x + (lat2 - lat1) * (lat2 - lat1)) * 111195;
@@ -42,26 +45,17 @@ class Trip {
   Trip next() =>
       Trip(home: home, work: work, routes: routes, chosen: (chosen + 1) % routes.length);
 
-  static const _key = 'trip';
-
-  Future<void> save() async => (await SharedPreferences.getInstance()).setString(
-      _key,
-      jsonEncode({
+  Map<String, dynamic> toJson() => {
         'home': [home.lat, home.lng],
         'work': [work.lat, work.lng],
         'routes': routes,
         'chosen': chosen,
-      }));
+      };
 
-  static Future<void> clear() async => (await SharedPreferences.getInstance()).remove(_key);
-
-  static Future<Trip?> load() async {
-    try {
-      final saved = (await SharedPreferences.getInstance()).getString(_key);
-      return saved == null ? null : Trip.fromJson(jsonDecode(saved) as Map<String, dynamic>);
-    } catch (_) {
-      return null;
-    }
+  /// L 7efez l 2adim, abel ma ysir fi aktar men bayt w shoghol (places.dart).
+  static Future<Trip?> loadOld() async {
+    final saved = (await SharedPreferences.getInstance()).getString('trip');
+    return saved == null ? null : Trip.fromJson(jsonDecode(saved) as Map<String, dynamic>);
   }
 
   factory Trip.fromJson(Map<String, dynamic> j) {

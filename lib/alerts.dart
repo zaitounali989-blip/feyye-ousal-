@@ -7,6 +7,7 @@ import 'package:workmanager/workmanager.dart';
 
 import 'api.dart';
 import 'models.dart';
+import 'places.dart';
 import 'settings.dart';
 import 'trip.dart';
 
@@ -75,14 +76,18 @@ abstract final class Alerts {
             (key: 'n${p.id}', name: p.name, at: p.publishedAt),
       ];
 
+  /// 3a kel toro2 l shakhes, kel 2ate3 marra we7de.
+  static List<RouteClosure> findAll(List<Trip> trips, NewsData news) =>
+      {for (final t in trips) for (final c in find(t, news)) c.key: c}.values.toList();
+
   /// Ma mnfayye2 7ada bel leil: l 2ate3 li byotla3 bel leil byousal tanbiho l se3a 5.
   static bool quiet(DateTime now) => now.hour < 5 || now.hour >= 23;
 
   /// Li shefo l shakhes b 3ayno bel app ma mnraje3 mnnabbeh 3anno.
-  static Future<void> markSeen(Trip trip, NewsData news) async {
+  static Future<void> markSeen(List<Trip> trips, NewsData news) async {
     if (!await isOn()) return;
     await (await SharedPreferences.getInstance())
-        .setStringList(_seen, [for (final c in find(trip, news)) c.key]);
+        .setStringList(_seen, [for (final c in findAll(trips, news)) c.key]);
   }
 
   static Future<void> check() async {
@@ -90,12 +95,12 @@ abstract final class Alerts {
     await prefs.reload();
     if (!await isOn() || quiet(DateTime.now())) return;
     await settings.load();
-    final trip = await Trip.load();
-    if (trip == null) return;
+    final trips = (await Saved.load()).daily;
+    if (trips.isEmpty) return;
     final news = await Api.news();
     if (news.isStale(DateTime.now())) return;
     final seen = {...?prefs.getStringList(_seen)};
-    final closures = find(trip, news);
+    final closures = findAll(trips, news);
     final fresh = [for (final c in closures) if (!seen.contains(c.key)) c];
     if (fresh.isNotEmpty) await _show(fresh);
     await prefs.setStringList(_seen, [for (final c in closures) c.key]);

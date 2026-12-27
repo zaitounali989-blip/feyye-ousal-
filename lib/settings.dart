@@ -14,6 +14,9 @@ class Settings extends ChangeNotifier {
   /// Men l ta3rif: l shakhes baddo y7added l bayt w l shoghol deghre.
   bool startTrip = false;
 
+  /// 2al "ليس الآن" bel ta3rif: ma mnes2alo 3an l mawke3 marra tenye deghre.
+  bool noLocation = false;
+
   Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();

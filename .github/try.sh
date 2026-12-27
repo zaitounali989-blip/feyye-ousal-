@@ -21,8 +21,8 @@ adb root; sleep 5; adb wait-for-device
 adb shell settings put global hide_error_dialogs 1; adb shell settings put global auto_time 0
 adb install app-release.apk; adb logcat -c
 start; sleep 30; tap 'التالي'; tap 'ليس الآن'; tap 'حدّد بيتك وعملك"'; sleep 25
-adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; adb shell input tap 540 340; sleep 6; tap 'هذا بيتي'
-adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; s 1-hamra; adb shell input tap 540 340; sleep 6; tap 'هذا عملي'; sleep 12; s 1-trip
+adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; adb shell input tap 540 340; sleep 6; tap 'احفظ البيت هنا'
+adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; s 1-hamra; adb shell input tap 540 340; sleep 6; tap 'احفظ العمل هنا'; sleep 12; s 1-trip
 adb shell input swipe 540 1700 540 900 300; sleep 3; tap 'نبّهني'; s 2-permission
 tap 'Allow"'; sleep 3; s 3-on; sleep 25
 echo "jobs: $(dump_ | head -5)"; adb shell dumpsys jobscheduler $P | grep -E "JOB |Service:|namespace" | head -12
@@ -35,15 +35,20 @@ adb shell cmd statusbar expand-notifications; sleep 3; s 4-notification
 # Marra tenye: ma lezem y3id nafs l tanbih.
 adb shell date $(date -u -d '+33 min' +%m%d%H%M%Y.%S); run_; sleep 25
 echo "notifications: $(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P")"
-tap 'قطع على طريقك'; sleep 25; s 5-opened
+adb emu geo fix 35.4955 33.8720; tap 'قطع على طريقك'; sleep 12; s 5-asks; adb emu geo fix 35.4955 33.8720; tap 'While using'; adb emu geo fix 35.4955 33.8720; sleep 20; s 5-opened
 # Zerr l bayt: byes2al 3an l mawke3, w ba3da l tari2.
-adb emu geo fix 35.4955 33.8720; tap '"البيت"'; s 6-home-permission; tap 'While using'
+adb emu geo fix 35.4955 33.8720; tap '"البيت"'
 adb emu geo fix 35.4955 33.8720; sleep 25; s 7-home-route
 # L ma7allet w asma2 l shaweri3 3al Android.
 adb shell input keyevent BACK; sleep 3
 adb shell input tap 700 220; sleep 5; adb shell input tap 540 210; sleep 3; adb shell input text iisesolutions; sleep 7; s 8-company
 adb shell input tap 540 340; sleep 20; s 9-streets
 adb shell input swipe 300 700 900 900 400; sleep 10; s 9-streets-moved
+# Ktir marakez: zid, 3addel, 7zof, traje3.
+adb shell am force-stop $P; start; sleep 5; adb emu geo fix 35.4955 33.8720; sleep 25; s a-reopened
+tap 'أضف أو عدّل'; s b-places; tap 'أضف مكان عمل آخر'; sleep 3
+adb shell input tap 540 210; sleep 3; adb shell input text Dora; sleep 7; adb shell input tap 540 340; sleep 7; s c-pick; tap 'احفظ العمل هنا'; sleep 2; s d-name; tap 'احفظ"'; sleep 15; s e-two
+tap '"العمل"'; s f-which; tap 'أضف أو عدّل أو احذف'; s g-places; tap 'احذف العمل'; s h-deleted; tap 'تراجع'; s i-undone; tap 'عدّل العمل'; s j-edit
 cat server.txt | grep closures
 adb logcat -d | grep -E "flutter|FATAL|WM-|Workmanager" | tail -60 > shots/log.txt
 exit 0

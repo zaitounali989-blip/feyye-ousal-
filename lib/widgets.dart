@@ -142,9 +142,10 @@ class RoadRow extends StatelessWidget {
 /// Ta7did l bayt aw l shoghol.
 class SpotPanel extends StatelessWidget {
   SpotPanel(
-      {super.key, required this.isHome, required this.busy, required this.onCancel, required this.onPlace});
+      {super.key, required this.isHome, required this.busy, required this.onCancel, required this.onPlace, required this.onHere, this.name});
   final bool isHome, busy;
-  final VoidCallback onCancel, onPlace;
+  final String? name;
+  final VoidCallback onCancel, onPlace, onHere;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -156,24 +157,27 @@ class SpotPanel extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.fromLTRB(20, 18, 20, 14),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(isHome ? tr('أين بيتك؟', 'Where is your home?', 'Où est votre maison ?') : tr('أين عملك؟', 'Where do you work?', 'Où travaillez-vous ?'),
+              Text(name != null ? tr('أين «$name»؟', 'Where is “$name”?', 'Où est « $name » ?') : isHome ? tr('أين البيت؟', 'Where is the home?', 'Où est la maison ?') : tr('أين مكان العمل؟', 'Where is the workplace?', 'Où est le lieu de travail ?'),
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
-              Text(tr('ابحث عنه فوق، ثم حرّك الخريطة إذا لزم حتى تصير العلامة فوقه.', 'Search for it above, then move the map if needed until the marker is on it.', 'Cherchez en haut, puis déplacez la carte si besoin pour placer le repère dessus.'), style: TextStyle(fontSize: 16, height: 1.6)),
+              Text(tr('ابحث عنه فوق، أو حرّك الخريطة حتى تصير العلامة فوقه.', 'Search for it above, or move the map until the marker is on it.', 'Cherchez en haut, ou déplacez la carte pour placer le repère dessus.'), style: TextStyle(fontSize: 16, height: 1.6)),
               SizedBox(height: 6),
               Text(
-                  tr('يُحفظ المكانان على هاتفك فقط. كلمات البحث تُرسل إلى خدمة Photon، ولحساب الطريق نرسل موقعاً مقرّباً (نحو 100 متر) إلى خدمة OpenStreetMap الألمانية.', 'Both places are saved on your phone only. Search words go to the Photon service, and to work out the route we send a rounded location (about 100 m) to the German OpenStreetMap service.', 'Les deux lieux restent sur votre téléphone. Les mots cherchés vont au service Photon et, pour le trajet, une position arrondie (environ 100 m) va au service OpenStreetMap allemand.'),
+                  tr('يُحفظ على هاتفك فقط. كلمات البحث تُرسل إلى خدمة Photon، ولحساب الطريق نرسل موقعاً مقرّباً (نحو 100 متر) إلى خدمة OpenStreetMap الألمانية.', 'Saved on your phone only. Search words go to the Photon service, and to work out the route we send a rounded location (about 100 m) to the German OpenStreetMap service.', 'Enregistré sur votre téléphone seulement. Les mots cherchés vont au service Photon et, pour le trajet, une position arrondie (environ 100 m) va au service OpenStreetMap allemand.'),
                   style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
               SizedBox(height: 14),
+              FilledButton(
+                  onPressed: onPlace,
+                  child: Text(isHome
+                      ? tr('احفظ البيت هنا', 'Save the home here', 'Enregistrer la maison ici')
+                      : tr('احفظ العمل هنا', 'Save the workplace here', 'Enregistrer le travail ici'))),
+              SizedBox(height: 10),
               Row(spacing: 10, children: [
                 Expanded(
                   flex: 2,
-                  child: FilledButton(
-                      onPressed: busy ? null : onPlace,
-                      child: Text(busy
-                          ? tr('جارٍ حساب الطريق', 'Working out the route', 'Calcul du trajet')
-                          : isHome
-                              ? tr('هذا بيتي', 'This is my home', 'Ma maison est ici')
-                              : tr('هذا عملي', 'This is my work', 'Mon travail est ici'))),
+                  child: OutlinedButton.icon(
+                      onPressed: busy ? null : onHere,
+                      icon: Icon(Icons.my_location),
+                      label: Text(tr('أنا فيه الآن', 'I am there now', "J'y suis"))),
                 ),
                 Expanded(child: OutlinedButton(onPressed: onCancel, child: Text(tr('إلغاء', 'Cancel', 'Annuler')))),
               ]),
