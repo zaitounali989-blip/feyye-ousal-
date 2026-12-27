@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mashrou3 Firebase "feyye-ousal". Hawde 3amin (byenzalo ma3 kel APK), mesh serriyin. L meftah l serre bas b Supabase (FIREBASE_KEY). -->
+<resources>
+    <string name="google_app_id" translatable="false">1:370191626195:android:3bf9428e355f9f32b44926</string>
+    <string name="gcm_defaultSenderId" translatable="false">370191626195</string>
+    <string name="project_id" translatable="false">feyye-ousal</string>
+    <string name="google_api_key" translatable="false">AIzaSyDjRVA_sfMkcUlbBtbqkMuS52uTzsQ0wbo</string>
+</resources>

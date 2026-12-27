@@ -44,6 +44,7 @@ adb shell input keyevent BACK; sleep 3
 adb shell input tap 700 220; sleep 5; adb shell input tap 540 210; sleep 3; adb shell input text iisesolutions; sleep 7; s 8-company
 adb shell input tap 540 340; sleep 20; s 9-streets
 adb shell input swipe 300 700 900 900 400; sleep 10; s 9-streets-moved
+echo "push: $(adb logcat -d | grep -E 'flutter.*push' | cut -c30-200 | sort | uniq -c)"
 # Ktir marakez: zid, 3addel, 7zof, traje3.
 adb shell am force-stop $P; start; sleep 5; adb emu geo fix 35.4955 33.8720; sleep 25; s a-reopened
 tap 'أضف أو عدّل'; s b-places; tap 'أضف مكان عمل آخر'; sleep 3
