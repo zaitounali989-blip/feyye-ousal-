@@ -282,3 +282,20 @@ for (const [t, want] of [
   ['إقفال طريق المطار بالإطارات المشتعلة', 'closed'],
   ['قطع طريق المطار يعرقل السير', 'closed'],
 ]) test(`commentary on a closure: ${t}`, () => assert.equal(run(t)['airport-road'] ?? null, want));
+
+import { generateKeyPairSync, createVerify } from 'node:crypto';
+import { newlyClosed, signed } from '../src/push.js';
+
+test('push only for roads that just closed', () => {
+  const p = (id, status, area = false) => ({ id, status, area });
+  const before = { points: [p('a', 'closed'), p('b', 'open')] };
+  assert.deepEqual(newlyClosed(before, { points: [p('a', 'closed'), p('b', 'closed'), p('c', 'closed'), p('d', 'open'), p('e', 'closed', true)] }), ['b', 'c']);
+  assert.deepEqual(newlyClosed(before, { points: [p('a', 'closed')] }), []);
+});
+
+test('the Google sign-in token is signed correctly', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+  const [h, b, s] = (await signed({ client_email: 'x@y', private_key: privateKey }, 1000)).split('.');
+  assert.ok(createVerify('RSA-SHA256').update(`${h}.${b}`).verify(publicKey, s, 'base64url'));
+  assert.equal(JSON.parse(Buffer.from(b, 'base64url')).exp, 4600);
+});

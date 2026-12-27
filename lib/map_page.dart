@@ -133,6 +133,7 @@ class _MapPageState extends State<MapPage> {
       if (mounted && on) setState(() => _alerts = true);
     });
     Alerts.resume().catchError((Object e) => debugPrint('alerts: $e'));
+    Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
     if (settings.startTrip) {
       settings.startTrip = false;
       _pick = _Picking.home;
@@ -179,6 +180,7 @@ class _MapPageState extends State<MapPage> {
       if (!on) await Alerts.turnOff();
       if (!mounted) return;
       setState(() => _alerts = on);
+      if (on) Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
       _markSeen();
     } catch (e) {
       debugPrint('alerts: $e');
@@ -1566,9 +1568,9 @@ class _MapPageState extends State<MapPage> {
                   ? tr('عن طرقات كل أماكن عملك من «${home.label}»، حتى لو كان التطبيق مغلقاً، من 5 صباحاً حتى 11 ليلاً.',
                       'For the routes from “${home.label}” to all your workplaces, even when the app is closed, 5 am to 11 pm.',
                       'Pour les trajets de « ${home.label} » vers tous vos lieux de travail, même application fermée, de 5 h à 23 h.')
-                  : tr('حتى لو كان التطبيق مغلقاً. نفحص كل ربع ساعة تقريباً، من 5 صباحاً حتى 11 ليلاً.',
-                  'Even when the app is closed. We check about every 15 minutes, 5 am to 11 pm.',
-                  "Même application fermée. Vérification environ toutes les 15 minutes, de 5 h à 23 h."),
+                  : tr('حتى لو كان التطبيق مغلقاً. يصلك عادة خلال دقائق من نشر الخبر، من 5 صباحاً حتى 11 ليلاً.',
+                  'Even when the app is closed. Usually within minutes of the news, 5 am to 11 pm.',
+                  "Même application fermée. En général quelques minutes après l'info, de 5 h à 23 h."),
               style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
           value: _alerts,
           onChanged: _setAlerts,

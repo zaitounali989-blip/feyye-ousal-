@@ -1,12 +1,14 @@
 name: feyye_ousal
 description: "فيي أوصل؟ - الطرقات المقطوعة في لبنان على الخريطة"
 publish_to: none
-version: 0.15.0+1
+version: 0.16.0+1
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
 
 dependencies:
+  firebase_core: any
+  firebase_messaging: ">=15.0.0 <18.0.0"
   flutter:
     sdk: flutter
   flutter_localizations:

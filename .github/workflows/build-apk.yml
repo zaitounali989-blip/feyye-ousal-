@@ -44,6 +44,7 @@ jobs:
           --dart-define=UPDATE_URL=${{ github.ref == 'refs/heads/main' && format('https://github.com/{0}/releases/download/latest/version.json', github.repository) || 'http://10.0.2.2:8000/version.json' }}
           --dart-define=DATA_URL=${{ github.ref == 'refs/heads/main' && format('https://raw.githubusercontent.com/{0}/data/closures.json', github.repository) || 'http://10.0.2.2:8000/closures.json' }}
           --dart-define=SUPABASE_URL=${{ github.ref == 'refs/heads/main' && 'https://vvnnizqzldcgqsammyej.supabase.co' || '' }}
+          --dart-define=TOPIC=${{ github.ref == 'refs/heads/main' && 'closures' || 'closures-test' }}
           --dart-define=SUPABASE_KEY=sb_publishable_KxxH7-42AjTiXkHXC1wF6A_YIBZUzTP
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: build/app/outputs/flutter-apk/app-release.apk, retention-days: 3 }
