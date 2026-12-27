@@ -267,3 +267,11 @@ for (const [t, want] of [
   ['الجيش أزال العوائق وفتح طريق المطار', 'open'],
   ['الجيش يعمل على إزالة الردم. إعادة فتح طريق المطار', 'open'],
 ]) test(`work still going on: ${t}`, () => assert.equal(run(t)['airport-road'] ?? null, want));
+
+for (const [t, want] of [
+  ['عون وسلام يدينان قطع طريق المطار ويحذّران من التصعيد', null],
+  ['نواب بيروت ينددون بقطع طريق المطار', null],
+  ['نقابات السياحة تستنكر إقفال طريق المطار', null],
+  ['محتجون يقطعون طريق المطار والجيش يحذر', 'closed'],
+  ['قطع طريق المطار بالإطارات المشتعلة', 'closed'],
+]) test(`condemning a closure: ${t}`, () => assert.equal(run(t)['airport-road'] ?? null, want));
