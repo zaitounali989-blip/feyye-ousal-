@@ -11,7 +11,7 @@ import 'settings.dart';
 import 'trip.dart';
 
 /// 2ate3 akid 3a tari2 l shakhes.
-typedef RouteClosure = ({String key, String name, String from, DateTime at});
+typedef RouteClosure = ({String key, String name, DateTime at});
 
 const _task = 'closures-on-my-route';
 
@@ -72,7 +72,7 @@ abstract final class Alerts {
         for (final p in news.points)
           if (p.isClosed &&
               hitOn(trip.route, lat: p.lat, lng: p.lng, road: p.road, isArea: p.isArea) == Hit.onRoute)
-            (key: 'n${p.id}', name: p.name, from: sourceName(p.source), at: p.publishedAt),
+            (key: 'n${p.id}', name: p.name, at: p.publishedAt),
       ];
 
   /// Ma mnfayye2 7ada bel leil: l 2ate3 li byotla3 bel leil byousal tanbiho l se3a 5.
@@ -105,7 +105,7 @@ abstract final class Alerts {
     await _init();
     final names = closures.map((c) => c.name).toSet().take(3).join(sep);
     final last = closures.first;
-    final body = '${last.from}$sep${timeAgo(last.at)}. '
+    final body = '${timeAgo(last.at)}. '
         '${tr('افتح التطبيق لترى طريقاً بديلة.', 'Open the app to see another way.', "Ouvrez l'application pour un autre trajet.")}';
     await _plugin.show(
         DateTime.now().millisecondsSinceEpoch ~/ 60000,

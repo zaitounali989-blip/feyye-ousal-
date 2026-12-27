@@ -56,9 +56,3 @@ String get sep => tr('، ', ', ', ', ');
 
 String placeName(String id, String arabic) =>
     settings.lang == AppLang.ar ? arabic : latinNames[id] ?? arabic;
-
-String sourceName(String arabic) => settings.lang == AppLang.ar
-    ? arabic
-    : const {'لبنان24': 'Lebanon24', 'جنوبية': 'Janoubia', 'بنت جبيل': 'Bint Jbeil',
-        'مركز بيروت للأخبار': 'Beirut News Center', 'القناة 23': 'Channel 23', 'بيروت 24': 'Beirut 24',
-        'الجديد': 'Al Jadeed', 'النهار': 'An-Nahar', 'المدن': 'Al Modon', 'ليبانون فايلز': 'Lebanon Files'}[arabic] ?? arabic;

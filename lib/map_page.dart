@@ -24,6 +24,7 @@ import 'shops.dart';
 import 'theme.dart';
 import 'trip.dart';
 import 'update.dart';
+import 'voice.dart';
 import 'widgets.dart';
 
 TextDirection _direction(String s) =>
@@ -204,14 +205,14 @@ class _MapPageState extends State<MapPage> {
     if (mounted) setState(() => _speaking = false);
   }
 
-  /// By2oul l wad3 bel sawt, metel l lawha bel zabet.
+  /// By2oul l wad3 bel sawt: bel 3arabe lebnene (voice.dart), ghayr hek metel l lawha.
   Future<void> _speak() async {
     if (_speaking) {
       await _tts.stop();
       return _stoppedSpeaking();
     }
     final codes = switch (settings.lang) {
-      AppLang.ar => ['ar', 'ar-SA', 'ar-EG', 'ar-XA'],
+      AppLang.ar => ['ar-LB', 'ar', 'ar-SA', 'ar-EG', 'ar-XA'],
       AppLang.en => ['en-US', 'en-GB'],
       AppLang.fr => ['fr-FR', 'fr-CA'],
     };
@@ -229,14 +230,33 @@ class _MapPageState extends State<MapPage> {
     }
     final answer = _answer();
     final route = _active;
-    final names = [
-      if (route != null) for (final b in _blocks(route)) b.name,
-      if (route == null) for (final p in _points.where((p) => p.isClosed)) p.name,
-    ].toSet().take(6);
+    final blocks = route == null ? const <_Block>[] : _blocks(route);
+    final shut = [for (final p in _points.where((p) => p.isClosed)) p.name];
+    final news = _news, now = DateTime.now(), dirs = _dirs;
+    final at = news?.lastSuccessAt;
+    final text = settings.lang == AppLang.ar
+        ? lebanese(
+            state: _offline
+                ? NewsState.offline
+                : _failed
+                    ? NewsState.failed
+                    : news == null || (!_fresh && shut.isEmpty)
+                        ? NewsState.loading
+                        : news.isStale(now)
+                            ? NewsState.stale
+                            : NewsState.fresh,
+            closed: shut,
+            route: route != null,
+            on: [for (final b in blocks) if (b.hit == Hit.onRoute) b.name],
+            near: [for (final b in blocks) if (b.hit != Hit.onRoute) b.name],
+            checked: at == null ? null : now.difference(at),
+            arrive: dirs == null ? null : Duration(seconds: dirs.options[dirs.chosen].seconds.round()),
+          )
+        : [answer.title, ...{if (route != null) for (final b in blocks) b.name else ...shut}.take(6), ?answer.detail].join('. ');
     await _tts.setLanguage(code);
     if (!mounted) return;
     setState(() => _speaking = true);
-    await _tts.speak([answer.title, ...names, ?answer.detail].join('. '));
+    await _tts.speak(text);
   }
 
   @override
@@ -564,7 +584,7 @@ class _MapPageState extends State<MapPage> {
     final out = <_Block>[];
     for (final p in _points.where((p) => p.isClosed)) {
       final hit = hitOn(route, lat: p.lat, lng: p.lng, road: p.road, isArea: p.isArea);
-      if (hit != null) out.add((hit: hit, name: p.name, when: '${sourceName(p.source)}$sep${timeAgo(p.publishedAt)}', item: p, open: () => _showPoint(p)));
+      if (hit != null) out.add((hit: hit, name: p.name, when: timeAgo(p.publishedAt), item: p, open: () => _showPoint(p)));
     }
     int rank(_Block b) => b.hit == Hit.onRoute ? 0 : 1;
     return out..sort((a, b) => rank(a).compareTo(rank(b)));
@@ -572,13 +592,13 @@ class _MapPageState extends State<MapPage> {
 
   // ---- Share ----
 
-  Future<void> _whatsApp(String title, String source, DateTime at, double lat, double lng,
+  Future<void> _whatsApp(String title, DateTime at, double lat, double lng,
       {String? url}) {
     String two(int n) => n.toString().padLeft(2, '0');
     final t = at.toLocal();
     final text = [
       title,
-      '$source$sep${t.day}/${t.month} ${two(t.hour)}:${two(t.minute)}',
+      '${t.day}/${t.month} ${two(t.hour)}:${two(t.minute)}',
       '${tr('المكان (تقريبي)', 'Place (approximate)', 'Lieu (approximatif)')}: https://maps.google.com/?q=${lat.toStringAsFixed(4)},${lng.toStringAsFixed(4)}',
       if (url != null) '${tr('الخبر', 'News', 'Info')}: $url',
       '',
@@ -850,7 +870,7 @@ class _MapPageState extends State<MapPage> {
       p.name,
       !live
           ? tr('انتهت صلاحية هذه المعلومة', 'This information has expired', 'Cette information a expiré')
-          : '${stateOf(p)}$sep${sourceName(p.source)}$sep${timeAgo(p.publishedAt)}',
+          : '${stateOf(p)}$sep${timeAgo(p.publishedAt)}',
       [
         Text(p.title,
             textDirection: _direction(p.title), style: TextStyle(fontSize: 16, height: 1.6)),
@@ -862,11 +882,10 @@ class _MapPageState extends State<MapPage> {
                   'Closed ${times(n)} in the last 7 days, according to the news.',
                   'Coupée ${times(n)} ces 7 derniers jours, selon la presse.'),
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-        FilledButton(onPressed: () => _open(p.url), child: Text(tr('اقرأ الخبر على ${p.source}', 'Read it on ${sourceName(p.source)}', 'Lire sur ${sourceName(p.source)}'))),
+        FilledButton(onPressed: () => _open(p.url), child: Text(tr('اقرأ الخبر', 'Read the news', "Lire l'info"))),
         if (live)
           _shareButton(() => _whatsApp(
               '${p.isClosed ? '🔴' : '🟢'} ${p.name}: ${stateOf(p)}',
-              sourceName(p.source),
               p.publishedAt,
               p.lat,
               p.lng,
@@ -1374,7 +1393,7 @@ class _MapPageState extends State<MapPage> {
         RoadRow(
           mark: p.isClosed ? Mark.closed : Mark.open,
           title: p.name,
-          subtitle: '${stateOf(p)}$sep${sourceName(p.source)}$sep${timeAgo(p.publishedAt, now)}',
+          subtitle: '${stateOf(p)}$sep${timeAgo(p.publishedAt, now)}',
           onTap: () => _goTo(p.lat, p.lng, () => _showPoint(p)),
         ),
       if (_dirs != null) _summaryTile(),
@@ -1392,7 +1411,7 @@ class _MapPageState extends State<MapPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(a.title,
                   textDirection: _direction(a.title), style: TextStyle(fontSize: 16, height: 1.5)),
-              Text('${sourceName(a.source)}$sep${timeAgo(a.publishedAt, now)}',
+              Text(timeAgo(a.publishedAt, now),
                   style: TextStyle(fontSize: 14, color: Sign.muted)),
             ]),
           ),
