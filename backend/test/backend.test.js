@@ -251,3 +251,12 @@ test('the two sides of the talks are not closed roads', () => {
   assert.deepEqual(run('الجديد: الاتصالات بين بعبدا وحارة حريك لم تنجح حتى الساعة في فتح الطريق المؤدية الى المطار'), want);
   assert.deepEqual(run('لا اتفاق بين الجيش والمحتجين على فتح طريق المطار'), want);
 });
+
+for (const [t, want] of [
+  ['الرئيسان عون وسلام: قطع طريق المطار ألحق أضراراً كبيرة بالمسافرين والمغتربين وانعكس سلباً على صورة لبنان', { general: false }],
+  ['قطع طريق المطار يضر بالسياحة', { general: false }],
+  ['محتجون: قطع طريق المطار بالاتجاهين', { general: false, 'airport-road': 'closed' }],
+  ['التحكم المروري: قطع السير على طريق المطار', { general: false, 'airport-road': 'closed' }],
+  ['قطع طريق المطار بالاتجاهين وتحويل السير', { general: false, 'airport-road': 'closed' }],
+  ['الطرقات الجبلية المقطوعة بسبب تراكم الثلوج: عيناتا الارز كفرذبيان حدث بعلبك الهرمل سير الضنية', { general: false, 'ainata-arz': 'closed', 'oyoun-siman': 'closed' }],
+]) test(`statements about a closure: ${t}`, () => assert.deepEqual(run(t), want));
