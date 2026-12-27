@@ -24,6 +24,10 @@ const STAY = new RegExp(`(?<!\\p{L})[وف]?(?:(?:لا|دون|بدون|عدم|م�
 // Ettifa2, mofawadat, masa3e: 7ake 3an l fate7, l tari2 ba3da ma fat7et.
 const TALKS = new RegExp(`(?<!\\p{L})(?:و|ال|وال)?(?:اتفاق|توافق|اتفقوا|مفاوضات|تفاوض|اتصالات|مساع|مساعي|مساعٍ|جهود|محاولات|وساط[هة]|قرار|اجتماع|خط[هة]|وعد|وعود|تعهد|شروط|شرط|مقابل|مهل[هة]|حتى|الى حين|لحين|ريثما)(?!\\p{L})[^.،,]{0,40}?(?<!\\p{L})(?:ال|ل|ب)?${VERB}`, 'u');
 
+// "Aoun w Salam: 2at3 tari2 l matar al7a2 adrar": ra2y 3an 2ate3, mesh 2ate3 jdid.
+const PERSON = /^(?:ال)?(?:رئيس|رئيسان|نائب|وزير|شيخ|مفتي|بطريرك|مطران|سيد|دكتور|امين عام)(?!\p{L})/u;
+const EFFECT = /(?<!\p{L})(?:ال)?(?:قطع|اقفال|اغلاق) [^:،]{0,60}?(?<!\p{L})(?:الحق|الحقت|ادى|ادت|اضر|يضر|تضر|اساء|يسيء|تسبب|يتسبب|انعكس|ينعكس|يشكل|يخدم|يهدد|جريم[هة]|عمل|امر|ليس|لا)(?!\p{L})/u;
+
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}\\p{N}])';
 const matchers = places
@@ -78,6 +82,10 @@ export function extract(post) {
       if (open && closed) status = /\b(reopened|cleared)\b|(اعاد[هة]|اعيد|يعيد|تم|اعاد الجيش) فتح|فتح (?:ال)?(?:طريق|طرق|سير|اوتو?ستراد|جسر)|فتحت/.test(c) ? 'open' : null;
       else if (open) status = 'open';
       else if (closed) status = 'closed';
+    }
+    if (status === 'closed' && !stay && (EFFECT.test(c) || (opinion && PERSON.test(normalize(post.title))))) {
+      for (const place of findPlaces(c)) still.set(place.id, place);
+      continue;
     }
     if (status === 'open' && (opinion || DEMAND.test(c) || TALKS.test(c))) status = null;
     // "L ettisalet bayn Baabda w Haret Hreik lam tanja7 bi fat7...": hawde ahl l 7ake, mesh mawke3 l 2ate3.
