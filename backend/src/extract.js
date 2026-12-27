@@ -63,9 +63,11 @@ export function extract(post) {
   const still = new Map();
   const opinion = quoted(post.title);
   let general = false;
+  let working = false, current = -1;
   let inherited = null;
   let list = null; // "L toro2 l ma2tou3a:" w ba3da no2at
-  for (const whole of [post.title, post.text].flatMap(clauses)) {
+  for (const [sentence, whole] of [post.title, post.text].flatMap((t) => (t ?? '').split(/[\n.!;…]+/)).flatMap((t, i) => clauses(t).map((w) => [i, w]))) {
+    if (sentence !== current) { current = sentence; working = false; }
     const c = OPEN.test(whole) ? whole : whole.replace(ASIDE, ' ').trim();
     if (c !== whole && CLOSED.test(whole) && !CLOSED.test(c)) {
       if (!NOT_FACT.test(whole)) for (const place of findPlaces(whole)) still.set(place.id, place);
@@ -87,7 +89,9 @@ export function extract(post) {
       for (const place of findPlaces(c)) still.set(place.id, place);
       continue;
     }
-    if (status === 'open' && (opinion || DEMAND.test(c) || TALKS.test(c))) status = null;
+    // "Ta3mal 3ala izalet l radm w fat7 l tari2": l shoghol ba3do meshe. L jemle bten2asam 3and "w fat7".
+    if (/(?<!\p{L})(?:يعمل|تعمل|يعملون|العمل|بدا|بدات|يبدا|تبدا|تباشر|يباشر|باشر|باشرت|المباشر[هة]) (?:على|ب)?/u.test(c)) working = true;
+    if (status === 'open' && (opinion || working || DEMAND.test(c) || TALKS.test(c))) status = null;
     // "L ettisalet bayn Baabda w Haret Hreik lam tanja7 bi fat7...": hawde ahl l 7ake, mesh mawke3 l 2ate3.
     const found = findPlaces(stay ? c.replace(/(?<!\p{L})بين \p{L}+(?: \p{L}+)? و\p{L}+(?: \p{L}+)?/gu, ' ') : c);
     if (c.startsWith('•') && !status && !open && !closed) {

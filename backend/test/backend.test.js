@@ -260,3 +260,10 @@ for (const [t, want] of [
   ['قطع طريق المطار بالاتجاهين وتحويل السير', { general: false, 'airport-road': 'closed' }],
   ['الطرقات الجبلية المقطوعة بسبب تراكم الثلوج: عيناتا الارز كفرذبيان حدث بعلبك الهرمل سير الضنية', { general: false, 'ainata-arz': 'closed', 'oyoun-siman': 'closed' }],
 ]) test(`statements about a closure: ${t}`, () => assert.deepEqual(run(t), want));
+
+for (const [t, want] of [
+  ['بالفيديو: آليات للجيش اللبناني تعمل على إزالة الردميات وفتح طريق المطار أمام حركة السير', null],
+  ['الجيش باشر بإزالة العوائق وفتح طريق المطار', null],
+  ['الجيش أزال العوائق وفتح طريق المطار', 'open'],
+  ['الجيش يعمل على إزالة الردم. إعادة فتح طريق المطار', 'open'],
+]) test(`work still going on: ${t}`, () => assert.equal(run(t)['airport-road'] ?? null, want));
