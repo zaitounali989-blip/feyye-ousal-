@@ -27,7 +27,10 @@ const ask = async (what, url, init) => {
 };
 
 export async function push(json, topic, ids) {
-  const account = JSON.parse(json);
+  // Ma mnkhalle resalet l khata2 l asliye totla3: momken yekoun fiya 2et3a men l meftah.
+  let account;
+  try { account = JSON.parse(json); } catch { throw new Error(json ? 'FIREBASE_KEY is not valid JSON' : 'FIREBASE_KEY is missing'); }
+  if (!account?.private_key || !account.client_email || !account.project_id) throw new Error('FIREBASE_KEY is not a service account key');
   const { access_token } = await ask('token', 'https://oauth2.googleapis.com/token', {
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: await signed(account) }),
   });
