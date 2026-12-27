@@ -119,7 +119,7 @@ class RoadRow extends StatelessWidget {
   const RoadRow({super.key, required this.mark, required this.title, required this.subtitle, required this.onTap});
   final Mark mark;
   final String title, subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => InkWell(

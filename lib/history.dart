@@ -12,10 +12,9 @@ class ClosureEvent {
         closedAt = DateTime.parse(j['closedAt'] as String).toLocal(),
         lastNewsAt = DateTime.parse(j['lastNewsAt'] as String).toLocal(),
         openedAt = j['openedAt'] == null ? null : DateTime.parse(j['openedAt'] as String).toLocal(),
-        source = j['source'] as String,
-        url = j['url'] as String;
+        title = plainTitle(j['title'] as String? ?? '');
 
-  final String id, _name, source, url;
+  final String id, _name, title;
   final DateTime closedAt, lastNewsAt;
   final DateTime? openedAt;
 
@@ -69,9 +68,8 @@ String _hour(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 String _day(DateTime t) => '${t.day}/${t.month}';
 
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key, required this.load, required this.onOpen});
+  const HistoryPage({super.key, required this.load});
   final Future<History> Function() load;
-  final ValueChanged<String> onOpen;
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
@@ -229,7 +227,24 @@ class _HistoryPageState extends State<HistoryPage> {
       mark: e.openedAt != null ? Mark.open : (recent ? Mark.closed : Mark.near),
       title: title,
       subtitle: state,
-      onTap: () => widget.onOpen(e.url),
+      onTap: e.title.isEmpty
+          ? null
+          : () => showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                isScrollControlled: true,
+                backgroundColor: Sign.surface,
+                builder: (_) => SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+                      Text(e.name, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Sign.text)),
+                      Text(state, style: TextStyle(fontSize: 15, color: Sign.muted, height: 1.5)),
+                      Text(e.title, style: TextStyle(fontSize: 16, height: 1.6, color: Sign.text)),
+                    ]),
+                  ),
+                ),
+              ),
     );
   }
 }

@@ -9,6 +9,16 @@ RoadLines _road(Object? j) => [
         ],
     ];
 
+const _outlets = 'لبنان ?24|بيروت ?24|القناة ?23|ch ?23|مركز بيروت للأخبار|جنوبية|الجديد|النهار|المدن|ليبانون فايلز|Leb ?Economy';
+final _credit = RegExp('["«“]?(?:(?:مراسلة?|مندوبة?|خاص|معلومات|مصادر|بالفيديو|عبر) )*["«“]?(?:$_outlets)["»”]?\\s*:\\s*', caseSensitive: false, unicode: true);
+final _tail = RegExp('\\s*(?:[-–—|]\\s*|\\()(?:$_outlets)\\)?\\s*\$', caseSensitive: false, unicode: true);
+
+/// L 3enwen bala esem l masdar: "مراسل الجديد: قطع..." bi sir "قطع...".
+String plainTitle(String title) {
+  final t = title.replaceFirst(RegExp('^\\s*${_credit.pattern}', caseSensitive: false, unicode: true), '').replaceFirst(_tail, '').trim();
+  return t.isEmpty ? title : t;
+}
+
 /// Mawke3 jeye men l akhbar (LBCI halla2, TMC ba3den).
 class NewsPoint {
   NewsPoint.fromJson(Map<String, dynamic> j)
@@ -19,13 +29,11 @@ class NewsPoint {
         isArea = j['area'] as bool? ?? false,
         isClosed = j['status'] == 'closed',
         road = _road(j['road']),
-        source = j['source'] as String,
-        title = j['title'] as String,
-        url = j['url'] as String,
+        title = plainTitle(j['title'] as String),
         publishedAt = DateTime.parse(j['publishedAt'] as String),
         expiresAt = DateTime.parse(j['expiresAt'] as String);
 
-  final String id, _name, source, title, url;
+  final String id, _name, title;
   String get name => placeName(id, _name);
   final double lat, lng;
   final bool isArea, isClosed;
@@ -36,13 +44,11 @@ class NewsPoint {
 /// Khabar 3an 2ate3 toro2 bas bala mawke3 wade7.
 class NewsAlert {
   NewsAlert.fromJson(Map<String, dynamic> j)
-      : source = j['source'] as String,
-        title = j['title'] as String,
-        url = j['url'] as String,
+      : title = plainTitle(j['title'] as String),
         publishedAt = DateTime.parse(j['publishedAt'] as String),
         expiresAt = DateTime.parse(j['expiresAt'] as String);
 
-  final String source, title, url;
+  final String title;
   final DateTime publishedAt, expiresAt;
 }
 

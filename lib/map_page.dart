@@ -592,15 +592,13 @@ class _MapPageState extends State<MapPage> {
 
   // ---- Share ----
 
-  Future<void> _whatsApp(String title, DateTime at, double lat, double lng,
-      {String? url}) {
+  Future<void> _whatsApp(String title, DateTime at, double lat, double lng) {
     String two(int n) => n.toString().padLeft(2, '0');
     final t = at.toLocal();
     final text = [
       title,
       '${t.day}/${t.month} ${two(t.hour)}:${two(t.minute)}',
       '${tr('المكان (تقريبي)', 'Place (approximate)', 'Lieu (approximatif)')}: https://maps.google.com/?q=${lat.toStringAsFixed(4)},${lng.toStringAsFixed(4)}',
-      if (url != null) '${tr('الخبر', 'News', 'Info')}: $url',
       '',
       '${tr('تأكد قبل أن تنطلق. من تطبيق «فيي أوصل؟»', 'Check before you go. From the app “Feyye Ousal?”', 'Vérifiez avant de partir. Via l’application « Feyye Ousal ? »')}: $_appLink',
     ].join('\n');
@@ -882,14 +880,12 @@ class _MapPageState extends State<MapPage> {
                   'Closed ${times(n)} in the last 7 days, according to the news.',
                   'Coupée ${times(n)} ces 7 derniers jours, selon la presse.'),
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-        FilledButton(onPressed: () => _open(p.url), child: Text(tr('اقرأ الخبر', 'Read the news', "Lire l'info"))),
         if (live)
           _shareButton(() => _whatsApp(
               '${p.isClosed ? '🔴' : '🟢'} ${p.name}: ${stateOf(p)}',
               p.publishedAt,
               p.lat,
-              p.lng,
-              url: p.url)),
+              p.lng)),
       ],
     );
   }
@@ -1043,8 +1039,7 @@ class _MapPageState extends State<MapPage> {
                   if (saved != null) return saved;
                   rethrow;
                 }
-              },
-              onOpen: _open)));
+              })));
 
   Widget _summaryTile() {
     final h = _history;
@@ -1404,9 +1399,7 @@ class _MapPageState extends State<MapPage> {
           child: Text(tr('أخبار بلا موقع محدد', 'News without an exact place', 'Infos sans lieu précis'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
       for (final a in alerts)
-        InkWell(
-          onTap: () => _open(a.url),
-          child: Padding(
+        Padding(
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(a.title,
@@ -1414,7 +1407,6 @@ class _MapPageState extends State<MapPage> {
               Text(timeAgo(a.publishedAt, now),
                   style: TextStyle(fontSize: 14, color: Sign.muted)),
             ]),
-          ),
         ),
       Divider(height: 25, color: Sign.line, indent: 20, endIndent: 20),
       InkWell(

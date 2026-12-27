@@ -154,6 +154,14 @@ void main() {
     expect(layers[1]['layout']['text-field'][1], ['get', 'name:en']);
   });
 
+  test('headlines come without the outlet name', () {
+    expect(plainTitle('مراسل الجديد: مناصرو حزب الله يقطعون طريق سليم سلام'), 'مناصرو حزب الله يقطعون طريق سليم سلام');
+    expect(plainTitle('"لبنان24": قطع السير تحت جسر شتورة'), 'قطع السير تحت جسر شتورة');
+    expect(plainTitle('قطع طريق خلدة - القناة 23'), 'قطع طريق خلدة');
+    expect(plainTitle('محتجون: قطع طريق المطار'), 'محتجون: قطع طريق المطار');
+    expect(plainTitle('قطع الطريق في المدن الساحلية'), 'قطع الطريق في المدن الساحلية');
+  });
+
   group('Lebanese voice', () {
     const fresh = NewsState.fresh;
     test('counts and names', () {
