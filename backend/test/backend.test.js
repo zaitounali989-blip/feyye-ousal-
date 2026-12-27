@@ -275,3 +275,10 @@ for (const [t, want] of [
   ['محتجون يقطعون طريق المطار والجيش يحذر', 'closed'],
   ['قطع طريق المطار بالإطارات المشتعلة', 'closed'],
 ]) test(`condemning a closure: ${t}`, () => assert.equal(run(t)['airport-road'] ?? null, want));
+
+for (const [t, want] of [
+  ['إقفال طريق مطار بيروت يربك المسافرين... من يتحمل مسؤولية الرحلات الفائتة؟', null],
+  ['قطع طريق المطار يكبّد السياحة خسائر', null],
+  ['إقفال طريق المطار بالإطارات المشتعلة', 'closed'],
+  ['قطع طريق المطار يعرقل السير', 'closed'],
+]) test(`commentary on a closure: ${t}`, () => assert.equal(run(t)['airport-road'] ?? null, want));
