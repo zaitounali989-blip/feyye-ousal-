@@ -1,4 +1,4 @@
-// Supabase Edge Function "fetch-news". pg_cron bi sha88ela kel 10 d2aye2.
+// Supabase Edge Function "fetch-news". pg_cron bi sha88ela kel 3 d2aye2.
 import { refresh } from './pipeline.js';
 
 const base = `${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc`;

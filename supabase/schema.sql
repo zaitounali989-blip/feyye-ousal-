@@ -119,8 +119,8 @@ grant execute on function public.get_news(), public.check_cron_secret(text), pub
 -- L reports l 2adime btenma7a ba3d 7 iyyem.
 select cron.schedule('delete-old-reports', '17 3 * * *', $$delete from public.reports where created_at < now() - interval '7 days'$$);
 
--- Check l akhbar kel 10 d2aye2.
-select cron.schedule('fetch-news', '*/10 * * * *', $$
+-- Check l akhbar kel 3 d2aye2.
+select cron.schedule('fetch-news', '*/3 * * * *', $$
   select net.http_post(
     url := 'https://vvnnizqzldcgqsammyej.supabase.co/functions/v1/fetch-news',
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', (select secret from private.cron_secret where id = 1)),

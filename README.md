@@ -15,7 +15,7 @@ Toro2 ma2tou3a b Lebnen 3al map. Flutter + RSS men 10 mawe2e3 akhbar. Kello auto
 ## Supabase
 Project `feyye-ousal` (free, Frankfurt).
 - `supabase/schema.sql`: tables, functions w 7imeye.
-- `backend/src/edge.js` + `backend/build-edge.mjs`: l function `fetch-news`. pg_cron bi sha88ela kel 10 d2aye2.
+- `backend/src/edge.js` + `backend/build-edge.mjs`: l function `fetch-news`. pg_cron bi sha88ela kel 3 d2aye2.
 - L publishable key bel APK mesh serr: ma fi ye3mel shi gheir l functions l masmou7a.
 - GitHub Actions `Fetch news` byeb2a nesekhet e7tiyat iza Supabase wa2af.
 - Iza ghayyart l filter aw l amaken, lezem deploy jdid la `fetch-news`.
