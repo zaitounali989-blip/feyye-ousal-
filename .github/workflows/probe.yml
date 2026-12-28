@@ -13,3 +13,4 @@ jobs:
       - run: npm ci --prefix backend
       - run: npm test --prefix backend
       - run: node backend/src/probe.js
+      - run: node backend/src/audit.js
