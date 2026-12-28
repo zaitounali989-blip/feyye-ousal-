@@ -1,0 +1,87 @@
+name: iPhone
+# Byebni l app lal iPhone w bi jarreba. Ma byonshor shi, illa iza kabasto "Upload to App Store Connect" (ios_res/STORE.md).
+on:
+  push:
+    branches: [web]
+    paths: ["lib/**", "ios_res/**", "assets/**", "pubspec.yaml", ".github/try-ios.sh", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+    inputs:
+      upload: { description: "Upload to App Store Connect", type: boolean, default: false }
+permissions: { contents: write }
+env:
+  DEFINES: >-
+    --dart-define=SUPABASE_URL=https://vvnnizqzldcgqsammyej.supabase.co
+    --dart-define=SUPABASE_KEY=sb_publishable_KxxH7-42AjTiXkHXC1wF6A_YIBZUzTP
+    --dart-define=DATA_URL=https://raw.githubusercontent.com/${{ github.repository }}/data/closures.json
+    --dart-define=STORE_URL=${{ vars.STORE_URL || 'https://zaitounali989-blip.github.io/feyye-ousal-/' }}
+jobs:
+  # L nos5a l 7a2i2iyye, bala tawki3: hek mna3ref enno jehze lal store.
+  release:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Create iPhone project
+        run: |
+          xcodebuild -version
+          flutter create --platforms=ios --org com.feyyeousal --project-name feyye_ousal .
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby ios_res/setup.rb
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }} $DEFINES
+      - name: Check what Apple checks
+        run: |
+          A=build/ios/iphoneos/Runner.app; P="plutil -extract"
+          for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion DTSDKName CFBundleDisplayName NSLocationWhenInUseUsageDescription ITSAppUsesNonExemptEncryption; do echo "$k: $($P $k raw $A/Info.plist)"; done
+          ls -d $A/*.lproj $A/PrivacyInfo.xcprivacy $A/Assets.car; du -sh $A
+          find $A -name PrivacyInfo.xcprivacy | wc -l
+      - name: Keep the Xcode project
+        run: tar czf ios-project.tgz --exclude=Pods --exclude=.symlinks ios
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-project, path: ios-project.tgz, retention-days: 14 }
+      # Baddo 7sab Apple: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY (Secrets). Ma t7ottoun bel code.
+      - name: Sign and upload
+        if: github.event_name == 'workflow_dispatch' && inputs.upload
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          [ -n "$TEAM" ] && [ -n "$KEY_ID" ] && [ -n "$ISSUER" ] && [ -n "$KEY" ] || { echo "::error::Apple secrets are missing. See ios_res/STORE.md"; exit 1; }
+          umask 077; K="$RUNNER_TEMP/asc.p8"; printf '%s\n' "$KEY" > "$K"; trap 'rm -f "$K"' EXIT
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$K" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/Runner.xcarchive archive DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "${AUTH[@]}"
+          plutil -create xml1 export.plist
+          plutil -insert method -string app-store-connect export.plist
+          plutil -insert destination -string upload export.plist
+          plutil -insert teamID -string "$TEAM" export.plist
+          plutil -insert signingStyle -string automatic export.plist
+          xcodebuild -exportArchive -archivePath build/Runner.xcarchive -exportOptionsPlist export.plist -exportPath build/export "${AUTH[@]}"
+  try:
+    if: github.event_name == 'push'
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Create iPhone project
+        run: |
+          flutter create --platforms=ios --org com.feyyeousal --project-name feyye_ousal .
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby ios_res/setup.rb
+      - run: flutter pub get
+      - run: flutter build ios --simulator --debug --dart-define=DATA_URL=http://127.0.0.1:8000/closures.json
+      - run: curl -fsSL https://get.maestro.mobile.dev | bash
+      - run: bash .github/try-ios.sh
+        timeout-minutes: 20
+      - name: Publish pictures to the ios-shots branch
+        if: always()
+        run: |
+          mkdir -p shots; cd shots && git init -q -b ios-shots && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "iphone screenshots"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-shots

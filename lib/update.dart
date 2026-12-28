@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// App 3al iPhone, mesh l site.
+bool get isIPhone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
 /// Nos5a ajdad men li 3al telephone. L APK mesh men Play Store, fa mn2ellon ne7na.
 class AppUpdate {
   const AppUpdate(this.build, this.version);
@@ -20,8 +23,8 @@ class AppUpdate {
   }
 
   static Future<AppUpdate?> check() async {
-    // L web dayman jdid.
-    if (kIsWeb || _build == 0 || _url.isEmpty) return null;
+    // L web dayman jdid, w 3al iPhone l App Store by3ml l update.
+    if (kIsWeb || isIPhone || _build == 0 || _url.isEmpty) return null;
     try {
       final res = await http.get(Uri.parse(_url)).timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) return null;

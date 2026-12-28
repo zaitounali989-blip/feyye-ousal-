@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'settings.dart';
 import 'theme.dart';
+import 'update.dart';
 import 'widgets.dart';
 
 /// Awwal fat7a: shu bya3mol l app, l maw2e3, w l bayt w l shoghol.
@@ -126,13 +127,15 @@ class _IntroPageState extends State<IntroPage> {
                     },
                     child: Text(switch (_at) {
                       0 => tr('التالي', 'Next', 'Suivant'),
+                      // Apple (5.1.1): abel so2el l iPhone, l zerr "Continue" bas, bala "Not now".
+                      1 when isIPhone => tr('متابعة', 'Continue', 'Continuer'),
                       1 => tr('اسمح بالموقع', 'Allow location', 'Autoriser la position'),
                       _ => tr('حدّد بيتك وعملك', 'Set home and work', 'Définir maison et travail'),
                     }),
                   ),
                   // Byeb2a l matra7 ma7jouz la ma yenatto l zrar.
                   Visibility(
-                    visible: _at > 0,
+                    visible: _at > (isIPhone ? 1 : 0),
                     maintainSize: true,
                     maintainAnimation: true,
                     maintainState: true,

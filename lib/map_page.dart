@@ -37,8 +37,12 @@ enum _Picking { none, home, work, to, from }
 /// 2ate3 3a tari2 l shakhes aw 2arib menno.
 typedef _Block = ({Hit hit, String name, String when, Object item, VoidCallback open});
 
-const _appLink =
-    'https://github.com/zaitounali989-blip/feyye-ousal-/releases/download/latest/feyye-ousal.apk';
+const _apk = 'https://github.com/zaitounali989-blip/feyye-ousal-/releases/download/latest/feyye-ousal.apk';
+
+/// 3al iPhone ma mnzakker l APK (w Apple btorfod): link l App Store, w abl ma yenzal, l site.
+final _appLink = isIPhone
+    ? const String.fromEnvironment('STORE_URL', defaultValue: 'https://zaitounali989-blip.github.io/feyye-ousal-/')
+    : _apk;
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key, required this.dark, required this.lang});
@@ -244,7 +248,7 @@ class _MapPageState extends State<MapPage> {
       return _stoppedSpeaking();
     }
     final codes = switch (settings.lang) {
-      AppLang.ar => ['ar-LB', 'ar', 'ar-SA', 'ar-EG', 'ar-XA'],
+      AppLang.ar => ['ar-LB', 'ar', 'ar-SA', 'ar-001', 'ar-EG', 'ar-XA'],
       AppLang.en => ['en-US', 'en-GB'],
       AppLang.fr => ['fr-FR', 'fr-CA'],
     };
@@ -285,6 +289,11 @@ class _MapPageState extends State<MapPage> {
             arrive: dirs == null ? null : Duration(seconds: dirs.options[dirs.chosen].seconds.round()),
           )
         : [answer.title, ...{if (route != null) for (final b in blocks) b.name else ...shut}.take(6), ?answer.detail].join('. ');
+    // 3al iPhone: yensama3 7atta w l telephone 3al silent, w ywatte sawt l mousi2a.
+    if (isIPhone) {
+      await _tts.setIosAudioCategory(
+          IosTextToSpeechAudioCategory.playback, [IosTextToSpeechAudioCategoryOptions.duckOthers]);
+    }
     await _tts.setLanguage(code);
     if (!mounted) return;
     setState(() => _speaking = true);

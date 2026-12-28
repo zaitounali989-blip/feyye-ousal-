@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -347,6 +348,19 @@ void main() {
     expect(find.text('حدّد بيتك وعملك'), findsOneWidget);
     await tester.tap(find.text('تخطّي'));
     expect(settings.introDone, isTrue);
+  });
+
+  testWidgets('on iPhone the location step only continues', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MaterialApp(home: IntroPage()));
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+    expect(find.text('متابعة'), findsOneWidget);
+    expect(find.text('ليس الآن').hitTestable(), findsNothing);
+    expect(find.text('اسمح بالموقع'), findsNothing);
+    expect(await AppUpdate.check(), isNull);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   group('alerts', () {
