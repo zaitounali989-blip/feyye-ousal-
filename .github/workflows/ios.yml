@@ -17,8 +17,8 @@ env:
 jobs:
   # L nos5a l 7a2i2iyye, bala tawki3: hek mna3ref enno jehze lal store.
   release:
-    runs-on: macos-26
-    timeout-minutes: 45
+    runs-on: macos-26-intel # l Apple silicon l free ktir marrat ma byefda
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -63,7 +63,7 @@ jobs:
           xcodebuild -exportArchive -archivePath build/Runner.xcarchive -exportOptionsPlist export.plist -exportPath build/export "${AUTH[@]}"
   try:
     if: github.event_name == 'push'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +71,7 @@ jobs:
         with: { channel: stable, cache: true }
       - name: Create iPhone project
         run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"; xcodebuild -version
           flutter create --platforms=ios --org com.feyyeousal --project-name feyye_ousal .
           gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
           ruby ios_res/setup.rb
