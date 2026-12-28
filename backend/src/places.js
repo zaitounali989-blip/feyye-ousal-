@@ -11,7 +11,7 @@ export const places = [
   p('hazmieh', 'جسر الحازمية', 33.8560, 35.5370, ['hazmieh', 'الحازمية']),
   p('sainte-therese', 'سانت تيريز - الحدث', 33.8400, 35.5290, ['sainte therese road in hadath', 'sainte therese', 'saint therese', 'سانت تيريز']),
   p('hadath', 'الحدث', 33.8370, 35.5280, ['hadath', 'الحدث']),
-  p('old-airport-road', 'طريق المطار القديمة', 33.8480, 35.4960, ['old airport road near cocodi', 'old airport road', 'طريق المطار القديمة']),
+  p('old-airport-road', 'طريق المطار القديمة', 33.8480, 35.4960, ['old airport road near cocodi', 'old airport road', 'طريق المطار القديمة', 'طريق المطار القديم']),
   p('cocodi', 'الكوكودي', 33.8395, 35.4900, ['cocodi', 'الكوكودي']),
   p('ziad-rahbani', 'أوتوستراد زياد الرحباني', 33.8540, 35.4900, ['ziad rahbani', 'ziad al rahbani', 'زياد الرحباني']),
   p('burj-murr', 'برج المر', 33.8930, 35.4975, ['burj al murr', 'burj el murr', 'murr tower', 'برج المر']),
