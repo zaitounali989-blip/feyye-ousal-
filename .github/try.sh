@@ -28,6 +28,13 @@ tap 'Allow"'; sleep 3; s 3-on; sleep 25
 echo "jobs: $(dump_ | head -5)"; adb shell dumpsys jobscheduler $P | grep -E "JOB |Service:|namespace" | head -12
 adb shell input keyevent HOME; sleep 2; sleep 5; adb shell "kill -9 \$(pidof $P)"; sleep 4; echo "running: [$(adb shell pidof $P)]"
 python3 .github/fake-news.py closed > srv/closures.json
+# Eshara 7a2i2iyye men Supabase/Firebase (cron "push-test" kel d2i2a), l app m2attal w bala ma nsha88el l fa7es l 3ade.
+echo "alive before push: [$(adb shell pidof $P)] $(adb shell date)"
+for i in $(seq 24); do
+  adb shell dumpsys notification --noredact | grep -q "NotificationRecord.*pkg=$P" && { echo "PUSH ARRIVED after ~$((i*10-10))s"; break; }
+  sleep 10; [ $i = 24 ] && echo "PUSH DID NOT ARRIVE"
+done
+s 4-push; adb logcat -d | grep -iE "alerts|FLTFire|FirebaseMessaging|flutter" | tail -8
 adb shell date $(date -u -d '+16 min' +%m%d%H%M%Y.%S); sleep 3
 run_
 sleep 40; adb shell dumpsys notification --noredact | grep -A25 "pkg=$P" | grep -E "android.title|android.text|channel" | head
@@ -44,6 +51,7 @@ adb shell input keyevent BACK; sleep 3
 adb shell input tap 700 220; sleep 5; adb shell input tap 540 210; sleep 3; adb shell input text iisesolutions; sleep 7; s 8-company
 adb shell input tap 540 340; sleep 20; s 9-streets
 adb shell input swipe 300 700 900 900 400; sleep 10; s 9-streets-moved
+echo "push: $(adb logcat -d | grep -E 'flutter.*push' | cut -c30-200 | sort | uniq -c)"
 # Ktir marakez: zid, 3addel, 7zof, traje3.
 adb shell am force-stop $P; start; sleep 5; adb emu geo fix 35.4955 33.8720; sleep 25; s a-reopened
 tap 'أضف أو عدّل'; s b-places; tap 'أضف مكان عمل آخر'; sleep 3
