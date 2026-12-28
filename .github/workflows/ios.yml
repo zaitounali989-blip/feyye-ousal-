@@ -15,6 +15,23 @@ env:
     --dart-define=DATA_URL=https://raw.githubusercontent.com/${{ github.repository }}/data/closures.json
     --dart-define=STORE_URL=${{ vars.STORE_URL || 'https://zaitounali989-blip.github.io/feyye-ousal-/' }}
 jobs:
+  # Sari3, w bala Mac: l project byen3amal w kel shi matra7o.
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: |
+          flutter create --platforms=ios --org com.feyyeousal --project-name feyye_ousal .
+          sudo gem install xcodeproj --no-document
+          ruby ios_res/setup.rb
+          cat ios/Runner/Info.plist
+          grep -nE "PrivacyInfo|InfoPlist|BUNDLE_IDENTIFIER|DEPLOYMENT_TARGET|DEVICE_FAMILY|Regions" -A1 ios/Runner.xcodeproj/project.pbxproj
+          find ios/Runner -type f | sort; ls ios
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-project-linux, path: ios, retention-days: 3 }
   # L nos5a l 7a2i2iyye, bala tawki3: hek mna3ref enno jehze lal store.
   release:
     runs-on: macos-26-intel # l Apple silicon l free ktir marrat ma byefda
