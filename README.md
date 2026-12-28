@@ -48,6 +48,9 @@ Ektob `backend/src/sources/tmc.js` bi nafs shakl `lbci.js`, w zido b `sources/in
 ## Web
 Nafs l code. `web.yml` byebni l site w bi jarrbo b Chrome (sowar b branch `web-shots`), w men `main` bi 7etto b branch `gh-pages`. Marra we7de: Settings > Pages > Deploy from a branch > `gh-pages`.
 
+## iPhone
+Nafs l code. `ios.yml` byebni w bi jarreb 3a iPhone wehme (sowar b branch `ios-shots`). Kel shi 3an l App Store: `ios_res/STORE.md`.
+
 ## Lezem tna3ref
 - L RSS bya3te 3enwen w awwal l khabar bas. Iza l amaken mesh maktoubin fi, l app bi farje l khabar ma3 link, w ma bi khammen.
 - Shorout LBCI btemna3 l scraping w l esti3mel l tijare. Khod mouwaf2eton 2abl l nasher: support@lbcgroup.tv
