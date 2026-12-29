@@ -51,29 +51,19 @@ Future<void> _tour() async {
           SelectionChangedCause.keyboard);
 
   await step('01-map', 45, () {});
-  await step('02-list', 4, () => t.drag(find.byType(ListView).last, const Offset(0, -420)));
-  await step('03-list-down', 4, () => t.drag(find.byType(ListView).last, const Offset(0, 900)));
-  await step('04-settings', 4, () => t.tap(find.byIcon(Icons.tune)));
-  await step('05-english', 4, () => t.tap(find.text('English')));
-  await step('06-arabic', 4, () async {
-    await t.tap(find.text('العربية'));
-    await wait(2);
-    t.state<NavigatorState>(find.byType(Navigator).first).pop();
-  });
-  await step('07-search', 9, () async {
+  await step('02-listen', 2, () => t.tap(find.byTooltip('اسمع الوضع').first));
+  await step('03-search', 16, () async {
     await t.tap(find.text('إلى أين؟'));
     await wait(3);
     await type('خلدة');
   });
-  await step('08-picked', 12, () => t.tap(find.byIcon(Icons.place_outlined).first));
-  await step('09-route', 35, () => t.tap(find.text('خذني من موقعي')));
-  await step('10-listen', 3, () => t.tap(find.byTooltip('اسمع الوضع').first));
-  await step('11-dark', 12, () async {
-    await t.tap(find.byTooltip('أغلق الطرقات'));
-    await wait(3);
-    await t.tap(find.byTooltip('داكن'));
-  });
-  await step('12-my-location', 15, () => t.tap(find.byTooltip('موقعي')));
-  await step('13-today', 8, () => t.tap(find.text('ملخص اليوم')));
+  await step('04-picked', 12, () => t.tap(find.text('البحار خلده')));
+  await step('05-route', 60, () => t.tap(find.text('خذني من موقعي')));
+  await step('06-route-list', 4, () => t.drag(find.byType(ListView).last, const Offset(0, -420)));
+  await step('07-listen-route', 2, () => t.tap(find.byTooltip('اسمع الوضع').first));
+  await step('08-closed-directions', 6, () => t.tap(find.byTooltip('أغلق الطرقات')));
+  await step('09-dark', 20, () => t.tap(find.byTooltip('داكن')));
+  await step('10-my-location', 15, () => t.tap(find.byTooltip('موقعي')));
+  await step('11-closure-on-map', 15, () => t.tap(find.text('الأوزاعي').first));
   await tell('done');
 }
