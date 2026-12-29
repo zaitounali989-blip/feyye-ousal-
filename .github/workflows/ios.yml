@@ -3,7 +3,7 @@ name: iPhone
 on:
   push:
     branches: [web]
-    paths: ["lib/**", "ios_res/**", "assets/**", "pubspec.yaml", ".github/try-ios.sh", ".github/workflows/ios.yml"]
+    paths: ["lib/**", "ios_res/**", "assets/**", "pubspec.yaml", ".github/try-ios.*", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
       upload: { description: "Upload to App Store Connect", type: boolean, default: false }
@@ -93,8 +93,7 @@ jobs:
           gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
           ruby ios_res/setup.rb
       - run: flutter pub get
-      - run: flutter build ios --simulator --debug --dart-define=DATA_URL=http://127.0.0.1:8000/closures.json
-      - run: curl -fsSL https://get.maestro.mobile.dev | bash
+      - run: flutter build ios --simulator --debug -t ios_res/tour.dart --dart-define=DATA_URL=http://127.0.0.1:8000/closures.json
       - run: bash .github/try-ios.sh
         timeout-minutes: 30
       - name: Publish pictures to the ios-shots branch
