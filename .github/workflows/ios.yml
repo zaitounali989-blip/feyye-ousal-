@@ -80,8 +80,8 @@ jobs:
           xcodebuild -exportArchive -archivePath build/Runner.xcarchive -exportOptionsPlist export.plist -exportPath build/export "${AUTH[@]}"
   try:
     if: github.event_name == 'push'
-    runs-on: macos-15
-    timeout-minutes: 50
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -96,7 +96,7 @@ jobs:
       - run: flutter build ios --simulator --debug --dart-define=DATA_URL=http://127.0.0.1:8000/closures.json
       - run: curl -fsSL https://get.maestro.mobile.dev | bash
       - run: bash .github/try-ios.sh
-        timeout-minutes: 20
+        timeout-minutes: 30
       - name: Publish pictures to the ios-shots branch
         if: always()
         run: |
