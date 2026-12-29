@@ -40,6 +40,7 @@ export const channel23 = rss('القناة 23', ['https://ch23.com/feed/']);
 export const beirut24 = rss('بيروت 24', ['https://www.beirut24.org/feed/']);
 export const lebEconomy = rss('Leb Economy', ['https://lebeconomy.com/feed/']);
 export const almodon = rss('المدن', ['https://www.almodon.com/rss']);
+export const imlebanon = rss('IMLebanon', ['https://www.imlebanon.org/feed/']);
 
 /** Kel li byen2aro men RSS bas, bel tartib. */
-export const rssSources = [beirutNewsCenter, channel23, beirut24, aljadeed, annahar, lebanonFiles, lebEconomy, almodon];
+export const rssSources = [beirutNewsCenter, channel23, beirut24, aljadeed, annahar, lebanonFiles, lebEconomy, almodon, imlebanon];

@@ -8,6 +8,8 @@ export const OPEN_TTL = 1 * HOUR;
 export const MAX_CLOSED = 6 * HOUR;
 /** Site tene bi enshor 2ate3 deghre ba3d ma fat7et: ghaliban khabar met2akhir, mesh 2ate3 jdid. */
 export const LATE = HOUR / 3;
+/** Madinet Beirut l idariyye ta2riban: "kel toro2 Beirut salke" ma btehki 3an l da7ye wala tari2 l matar. */
+export const inBeirut = (p) => p.lat > 33.8685 && p.lat < 33.906 && p.lng > 35.465 && p.lng < (p.lat < 33.876 ? 35.518 : 35.532);
 const AGAIN = /اعاد[هة] (?:قطع|اقفال|اغلاق)|مجددا|من جديد|again|re-?clos/;
 
 /** Byejma3 l akhbar l jdide ma3 l 2adime. L ajdad byerba7 la kel mawke3. */
@@ -34,7 +36,7 @@ export function build(batches, previous, now = new Date()) {
       else if (seen !== source) continue;
       if (now - post.publishedAt > 12 * HOUR) continue;
       const at = new Date(Math.min(post.publishedAt, now));
-      const { hits, general, still } = extract(post);
+      const { hits, general, still, allOpen } = extract(post);
       const base = { source, title: post.title, url: post.url, publishedAt: at.toISOString() };
       for (const { place, status, stay } of hits) {
         const old = points.get(place.id);
@@ -46,6 +48,11 @@ export function build(batches, previous, now = new Date()) {
           ...(status === 'closed' && roads[place.id] ? { road: roads[place.id].lines } : {}), area: place.area, status, ...base,
           expiresAt: new Date(+at + (status === 'closed' ? CLOSED_TTL : OPEN_TTL)).toISOString(),
         });
+      }
+      if (allOpen) for (const old of points.values()) {
+        if (old.status !== 'closed' || old.publishedAt >= base.publishedAt || !inBeirut(old) || hits.some((h) => h.place.id === old.id)) continue;
+        const { road, ...rest } = old;
+        points.set(old.id, { ...rest, status: 'open', ...base, expiresAt: new Date(+at + OPEN_TTL).toISOString() });
       }
       for (const place of still) {
         const old = points.get(place.id);

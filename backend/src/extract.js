@@ -7,7 +7,7 @@ export const normalize = (s) => s
 
 const ROAD = /\b(roads?|highways?|streets?|bridges?|intersections?|traffic|tunnels?|routes?)\b|طريق|طرق|اوتو?ستراد|جسر|السير|نفق|شارع/;
 const CLOSED = /\b(block(s|ed|ing)?|clos(e|es|ed|ing|ures?)|cut off|shut|impassable|roadblocks?|blockades?)\b|(قطع|اقفال|اغلاق|اغلق|اقفل|قطعوا|يقطعون|تقطع|تسكير) .*(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع)|(?:يعطل|عطل|يشل|يشلون|يقفل|يقفلون|يغلق|يغلقون) (?:ال)?(?:طريق|طرق|السير|اوتو?ستراد|جسر|نفق)|(طريق|طرق|السير|اوتو?ستراد|جسر|نفق|مدخل|شارع).* (?:ال)?(مقطوع|مقفل|مغلق|مسكر|قطعت|اقفلت|اغلقت)/;
-const OPEN = /\b(reopen(s|ed)?|re opened|cleared|(remain(s|ed)?|is|are|now) (fully )?open|unblocked|passable)\b|(?<!\p{L})(?:(اعاد[هة]|اعيد|يعيد|تم|اعاد الجيش) فتح|فتح (?:ال)?(?:طريق|طرق|سير|اوتو?ستراد|جسر))|فتحت|سالك/u;
+const OPEN = /\b(reopen(s|ed)?|re opened|cleared|(remain(s|ed)?|is|are|now) (fully )?open|unblocked|passable)\b|(?<!\p{L})(?:(اعاد[هة]|اعيد|يعيد|تم|اعاد الجيش) فتح|فتح (?:ال)?(?:طريق|طرق|سير|اوتو?ستراد|جسر))|(?:الجيش|القوى الامني[هة]|قوى الامن).*(?<!\p{L})و?(?:يفتح|تفتح) (?:ال)?(?:طريق|طرق|طرقات|جسر)|فتحت|سالك/u;
 // 7ake 3an niye, amr, su2al aw l mosta2bal: mesh khabar enno sar.
 const NOT_FACT = /\b(calls?|called|calling|urges?|urged|orders?|ordered|instruct\w*|plans?|planned|threat\w*|warns?|warned|will|would|could|may|might|tomorrow|suspend\w*|postpone\w*|cancel\w*|condemn\w*|denounc\w*|den(y|ies|ied)|attempt\w*|tr(y|ies|ied)|prevent\w*|if|against|not|no longer|yet to|deploy\w*)\b|\?|؟|دعوات|سيارات? الاسعاف|(?<!\p{L})(دعا|دعت|يدعو|ندعو|غدا|نفى|نفت|ينفي|تنفي|سيتم|سوف|لن|يحاول|يحاولون|محاوله|محاولة|لم|ولم|تحضيرات|لقطع|لاقفال|لاعاده|لاعادة|كانت|(?<!من )قبل|تهديد|هدد|يهدد|تعليق|رفض|يرفض|مرفوض|ندين|يدين|دان|استنكر|يستنكر|نستنكر|ينتقد|انتقد|منع|لمنع|كاذب|مضلل|مفبرك|شائعه|شائعة|اشاعه|اشاعة|قديمه|قديمة|ارشيف)(?!\p{L})|خط احمر|لا صح|غير صحيح|ليس صحيح/u;
 
@@ -29,6 +29,12 @@ const TALKS = new RegExp(`(?<!\\p{L})(?:و|ال|وال)?(?:اتفاق|توافق
 const NOUN = /(?<!\p{L})[وب]?(?:قطع|اقفال|اغلاق|تسكير)(?!\p{L})/u;
 const LEAD = /^(?:(?:عاجل|بالفيديو|بالصور|فيديو|صور[هة]?|الان|هلا|تم|يتم|جرى|يجري|اعاد[هة]|معاود[هة]|تجدد|يتجدد|تواصل|يتواصل|استمرار|يستمر|استمر|مستمر|لا يزال|افيد|افادت?|سجل|رصد|عن|ب|حالي[اه]|ايضا|اليوم|صباحا|مساء|كما|ثم|[•"«]+) ?)*$|(?:اقدم|يقدم|اقدام|عمد|يعمد|عاد|قام|يقوم)\p{L}* .{0,50}(?:على|الى|ب) ?$/u;
 const REMARK = /(?<!\p{L})(?:ي(?!سوع|وم|عرقل|قطع|شمل|متد)\p{L}{3,}|الحق|ادى|ادت|اضر|يضر|تضر|اساء|تسبب|انعكس|اربك|حرم|كبد|جريم[هة]|اعتداء|مرفوض|قرار|عمل|امر|ليس|لا|هو|هي)(?!\p{L})/u;
+// "Kel toro2 Beirut salke", "fat7 kel l tor2at l ma2tou3a dimen l 3asme".
+const ALL = '(?:كل|جميع|مختلف|كاف[هة]|سائر) (?:ال)?(?:طرقات|طرق|شوارع)';
+const ALL_OPEN = new RegExp(`(?:فتح|سلوك|فتحت) ${ALL}|${ALL}.*(?:سالك|مفتوح|فتحت)|سالك[هة]? .*${ALL}`, 'u');
+const BEIRUT = /(?<!\p{L})(?:[بول]?بيروت|العاصم[هة])(?!\p{L})/u;
+const EXCEPT = /باستثناء|ما عدا|عدا|سوى|الا |معظم|مودي[هة]|بين بيروت|ضاحي[هة]/;
+
 function event(c, opinion) {
   if (!NOUN.test(c) || /قطع (?:ال)?(?:عدد|محتج|متظاهر|شبان|شباب|اهالي|مواطن|مناصر|جيش)/.test(c)) return true;
   if (CLOSED.test(c.replace(new RegExp(NOUN, 'gu'), ' # '))) return true;
@@ -77,7 +83,7 @@ export function extract(post) {
   const hits = new Map();
   const still = new Map();
   const opinion = quoted(post.title);
-  let general = false;
+  let general = false, allOpen = false;
   let working = false, current = -1, prior = '';
   let inherited = null;
   let list = null; // "L toro2 l ma2tou3a:" w ba3da no2at
@@ -88,7 +94,7 @@ export function extract(post) {
       if (!NOT_FACT.test(whole)) for (const place of findPlaces(whole)) still.set(place.id, place);
       continue;
     }
-    const open = OPEN.test(c);
+    const open = OPEN.test(c) || ALL_OPEN.test(c);
     const context = prior;
     prior = c;
     const closed = CLOSED.test(c);
@@ -110,7 +116,9 @@ export function extract(post) {
     if (/(?<!\p{L})(?:يعمل|تعمل|يعملون|العمل|بدا|بدات|يبدا|تبدا|تباشر|يباشر|باشر|باشرت|المباشر[هة]) (?:على|ب)?/u.test(c)) working = true;
     if (status === 'open' && (opinion || working || DEMAND.test(c) || TALKS.test(c))) status = null;
     // "L ettisalet bayn Baabda w Haret Hreik lam tanja7 bi fat7...": hawde ahl l 7ake, mesh mawke3 l 2ate3.
-    const found = findPlaces(stay ? c.replace(/(?<!\p{L})بين \p{L}+(?: \p{L}+)? و\p{L}+(?: \p{L}+)?/gu, ' ') : c);
+    // "Kel shi salek bestesna2 l Ring": l Ring ba3da ma2tou3a, ma mn2oul fat7et.
+    const found = findPlaces(status === 'open' ? c.replace(/(?:باستثناء|ما عدا|ماعدا).*/, ' ') : stay ? c.replace(/(?<!\p{L})بين \p{L}+(?: \p{L}+)? و\p{L}+(?: \p{L}+)?/gu, ' ') : c);
+    if (status === 'open' && ALL_OPEN.test(c) && BEIRUT.test(c) && !EXCEPT.test(c)) allOpen = true;
     if (c.startsWith('•') && !status && !open && !closed) {
       if (list && !NOT_FACT.test(c)) for (const place of found) hits.set(place.id, { place, status: list });
       continue;
@@ -125,5 +133,5 @@ export function extract(post) {
     }
   }
   const result = [...hits.values()];
-  return { hits: result, general: general && !result.length, still: [...still.values()].filter((x) => !hits.has(x.id)) };
+  return { hits: result, general: general && !result.length, allOpen, still: [...still.values()].filter((x) => !hits.has(x.id)) };
 }

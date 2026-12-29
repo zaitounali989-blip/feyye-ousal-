@@ -1,7 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 
 // RSS l 3alane taba3 janoubia.com. Mnestakhrej l mawke3 bas, w mna3red l 3enwen ma3 link.
-const FEED = 'https://janoubia.com/feed/';
 const parser = new XMLParser({ ignoreAttributes: true, parseTagValue: false, htmlEntities: true });
 const oneLine = (s) => String(s ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -32,16 +31,18 @@ export function parseJanoubia(xml) {
   }).filter((p) => p.title && !DIGEST.test(p.title) && /^https:\/\//.test(p.url) && !Number.isNaN(p.publishedAt.getTime()));
 }
 
-export const janoubia = {
-  name: 'جنوبية',
+const withBody = (name, feed) => ({
+  name,
   async fetchPosts() {
-    const res = await fetch(FEED, {
+    const res = await fetch(feed, {
       headers: { 'user-agent': 'FeyyeOusal/0.2 (RSS reader)' },
       signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const posts = parseJanoubia(await res.text());
-    console.log(`Janoubia: ${posts.length} items, newest ${posts[0]?.publishedAt.toISOString()}`);
     return posts;
   },
-};
+});
+
+export const janoubia = withBody('جنوبية', 'https://janoubia.com/feed/');
+export const safir = withBody('سفير الشمال', 'https://safiralchamal.com/feed/');

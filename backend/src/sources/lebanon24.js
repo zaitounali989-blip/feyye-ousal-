@@ -29,6 +29,17 @@ export function parseLebanon24(xml, worldwide) {
     .filter((p) => !worldwide || LEBANON.test(p.title) || findPlaces(p.title).some((x) => !x.area));
 }
 
+/**
+ * L RSS taba3on bi7seb Lebnen +3 kel l sene, fa bel sheteh kel khabar mektoub se3a abel wa2to:
+ * "fat7et" kenet tbayyen a2dam men l 2ate3 li abla. Iza salla7ouwa, l akhbar btsir bel mosta2bal w mnwa22ef l tas7i7.
+ */
+export function fixClock(posts, now = Date.now()) {
+  const hour = (d) => +new Intl.DateTimeFormat('en', { timeZone: 'Asia/Beirut', hour: 'numeric', hourCycle: 'h23' }).format(d);
+  const late = (d) => (3 - (hour(d) - d.getUTCHours() + 24) % 24) * 3600e3;
+  const fixed = posts.map((p) => ({ ...p, publishedAt: new Date(+p.publishedAt + late(p.publishedAt)) }));
+  return fixed.some((p) => p.publishedAt - now > 120e3) ? posts : fixed;
+}
+
 export const lebanon24 = {
   name: 'لبنان24',
   async fetchPosts() {
@@ -43,7 +54,6 @@ export const lebanon24 = {
     const ok = results.filter((r) => r.status === 'fulfilled');
     if (!ok.length) throw new Error(results.map((r) => r.reason.message).join('; '));
     const posts = [...new Map(ok.flatMap((r) => r.value).map((p) => [p.id, p])).values()];
-    console.log(`Lebanon24: ${ok.length}/2 feeds, ${posts.length} items, newest ${new Date(Math.max(...posts.map((p) => +p.publishedAt))).toISOString()}`);
-    return posts;
+    return fixClock(posts);
   },
 };

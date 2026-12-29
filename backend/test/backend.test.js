@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { extract } from '../src/extract.js';
 import { build } from '../src/build.js';
 import { parseUpdates } from '../src/sources/telegram.js';
+import { parseMtv } from '../src/sources/mtv.js';
 import { htmlToLines, parseJanoubia } from '../src/sources/janoubia.js';
-import { parseLebanon24 } from '../src/sources/lebanon24.js';
+import { fixClock, parseLebanon24 } from '../src/sources/lebanon24.js';
 import { parseFeed } from '../src/sources/lbci.js';
 
 const run = (title, text = '') => {
@@ -314,3 +315,44 @@ for (const [t, want] of [
   ['إجتماع بين الرئسين عون وسلام في بعبدا: قطع الطرق المؤدية إلى المطار اعتداء على حقّ المواطنين في التنقل بحرية', { general: false }],
   ['إقفال جميع الطرقات المؤدية إلى مطار رفيق الحريري الدولي في بيروت احتجاجًا على قرارات السلطة', { general: false, 'airport-road': 'closed' }],
 ]) test(`live headlines: ${t.slice(0, 60)}`, () => assert.deepEqual(run(t), want));
+
+test('all Beirut roads open: closes every older Beirut closure, nothing else', () => {
+  const now = new Date('2026-12-28T21:40:00Z');
+  const post = (title, at) => ({ id: title, title, text: '', url: `https://x/${encodeURIComponent(title)}`, publishedAt: new Date(at) });
+  const run = (title, more = []) => {
+    const posts = [post('قطع طريق سليم سلام', '2026-12-28T19:00:00Z'), post('قطع طريق الصيفي', '2026-12-28T19:10:00Z'), post('قطع طريق شتورا', '2026-12-28T19:20:00Z'), post(title, '2026-12-28T21:00:00Z'), ...more];
+    return Object.fromEntries(build([{ source: 'a', posts }], null, now).points.map((p) => [p.id, p.status]));
+  };
+  for (const t of ['مراسل MTV: كل الطرقات في بيروت أصبحت سالكة', '"التحكم المروري": مختلف الطرقات سالكة حالياً ضمن مدينة بيروت', 'التحكم المروري: اعادة فتح كل الطرقات المقطوعة ضمن العاصمة بيروت', 'إعادة فتح طريق المطار وسلوك جميع الطرقات في بيروت']) {
+    const r = run(t);
+    assert.deepEqual([r['salim-salam'], r.saifi, r.chtaura], ['open', 'open', 'closed'], t);
+  }
+  for (const t of ['جميع الطرقات المؤدية إلى بيروت سالكة', 'سلام: يجب فتح جميع الطرقات في بيروت', 'متى تصبح كل الطرقات في بيروت سالكة؟', 'محتجون: لن نسمح بفتح كل الطرقات في بيروت', 'التحكم المروري: جميع الطرقات في بيروت سالكة باستثناء طريق سليم سلام']) {
+    assert.equal(run(t)['salim-salam'], 'closed', t);
+  }
+  assert.equal(run('كل الطرقات في بيروت سالكة', [post('إعادة قطع طريق الصيفي', '2026-12-28T21:20:00Z')]).saifi, 'closed');
+});
+
+test('MTV: Arabic headlines of the last day from the official news sitemap', () => {
+  const item = (lang, at, title) => `<url><loc>https://www.mtv.com.lb/news/1</loc><news:news><news:publication><news:name>MTV</news:name><news:language>${lang}</news:language></news:publication><news:publication_date>${at}</news:publication_date><news:title>${title}</news:title></news:news></url>`;
+  const posts = parseMtv(`<urlset>${item('ar', '2026-12-28T20:20:29+02:00', '&quot;التحكم&quot;: إعادة فتح طريق شتورا')}${item('en', '2026-12-28T20:20:29+02:00', 'x')}${item('ar', '2026-12-26T20:20:29+02:00', 'قديم')}</urlset>`, new Date('2026-12-28T20:00:00Z'));
+  assert.deepEqual(posts.map((p) => [p.title, p.publishedAt.toISOString()]), [['"التحكم": إعادة فتح طريق شتورا', '2026-12-28T18:20:29.000Z']]);
+  assert.throws(() => parseMtv('<html>'));
+});
+
+test('lebanon24: the feed is an hour early in winter only', () => {
+  const at = (iso) => [{ publishedAt: new Date(iso) }], out = (iso, now) => fixClock(at(iso), new Date(now))[0].publishedAt.toISOString();
+  assert.equal(out('2026-12-29T16:30:06Z', '2026-12-29T17:57:00Z'), '2026-12-29T17:30:06.000Z');
+  assert.equal(out('2026-12-29T23:30:00Z', '2026-12-30T01:00:00Z'), '2026-12-30T00:30:00.000Z');
+  assert.equal(out('2026-07-10T16:30:00Z', '2026-07-10T18:00:00Z'), '2026-07-10T16:30:00.000Z');
+  // Iza salla7ou l sa3a.
+  assert.equal(out('2026-12-29T17:50:00Z', '2026-12-29T17:57:00Z'), '2026-12-29T17:50:00.000Z');
+});
+
+test('reopened by the army after a scuffle', () => {
+  const s = (title) => extract({ title, text: '' }).hits.map((h) => `${h.place.id}:${h.status}`);
+  assert.deepEqual(s('إشكال في سليم سلام بين عناصر "الحزب" والجيش يتدخل ويفتح الطريق'), ['salim-salam:open']);
+  assert.deepEqual(s('على الجيش أن يفتح طريق المطار'), []);
+  assert.deepEqual(s('الجيش يستعد لفتح طريق المطار'), []);
+  assert.deepEqual(s('التحكم المروري: جميع الطرقات في بيروت سالكة باستثناء جسر الرينغ'), []);
+});
