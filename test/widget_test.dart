@@ -394,7 +394,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ليس الآن'));
     await tester.pumpAndSettle();
-    expect(find.text('حدّد بيتك وعملك'), findsOneWidget);
+    expect(find.text('حدّد طريقك'), findsOneWidget);
     await tester.tap(find.text('تخطّي'));
     expect(settings.introDone, isTrue);
   });
