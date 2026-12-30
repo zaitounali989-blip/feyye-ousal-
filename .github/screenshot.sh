@@ -19,7 +19,7 @@ s 1-start
 tap 'الإعدادات'; s 1a-settings; adb shell input keyevent BACK; sleep 2
 tap 'ملخص اليوم'; sleep 4; s 2-today; tap '7 أيام'; sleep 2; s 3-week
 adb shell input keyevent BACK; sleep 2
-tap 'حدّد بيتك'; sleep 3
+tap 'حدّد طريقك'; sleep 3
 adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6
 adb shell input tap 540 340; sleep 6; tap 'هذا بيتي'
 adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6

@@ -20,7 +20,10 @@ run_() { (dump_ | grep -oE "u0a[0-9]+/[0-9]+" | cut -d/ -f2; seq 0 6) | sort -nu
 adb root; sleep 5; adb wait-for-device
 adb shell settings put global hide_error_dialogs 1; adb shell settings put global auto_time 0
 adb install app-release.apk; adb logcat -c
-start; sleep 30; tap 'التالي'; tap 'ليس الآن'; tap 'حدّد طريقك"'; sleep 25
+start; sleep 30
+# L telephone l wehme marrat bi 3alle2: "Pixel Launcher isn't responding".
+for i in 1 2 3; do tap 'Wait"'; [ -s xy ] || break; sleep 8; done
+tap 'التالي'; tap 'ليس الآن'; tap 'حدّد طريقك"'; sleep 25
 adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; adb shell input tap 540 340; sleep 6; tap 'احفظ هذا العنوان'; s 0-name; tap '"البيت"'
 adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; s 1-hamra; adb shell input tap 540 340; sleep 6; tap 'احفظ هذا العنوان'; tap '"العمل"'; sleep 14; s 1-trip
 adb shell input swipe 540 1700 540 900 300; sleep 3; tap 'نبّهني'; s 2-permission
