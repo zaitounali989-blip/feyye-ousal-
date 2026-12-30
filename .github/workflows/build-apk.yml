@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [main, web, design]
+    branches: [main, web, design, preview]
     paths: ["lib/**", "android_res/**", ".github/try.sh", "assets/**", "test/**", "pubspec.yaml", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
 permissions: { contents: write }
@@ -38,13 +38,14 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
+      # preview: metel main bel zabet (akhbar 7a2i2iyye), bas ma btenzal lal nes.
       - run: >-
           flutter build apk --release --build-number=${{ github.run_number }}
           --dart-define=BUILD=${{ github.run_number }}
-          --dart-define=UPDATE_URL=${{ github.ref == 'refs/heads/main' && format('https://github.com/{0}/releases/download/latest/version.json', github.repository) || 'http://10.0.2.2:8000/version.json' }}
-          --dart-define=DATA_URL=${{ github.ref == 'refs/heads/main' && format('https://raw.githubusercontent.com/{0}/data/closures.json', github.repository) || 'http://10.0.2.2:8000/closures.json' }}
-          --dart-define=SUPABASE_URL=${{ github.ref == 'refs/heads/main' && 'https://vvnnizqzldcgqsammyej.supabase.co' || '' }}
-          --dart-define=TOPIC=${{ github.ref == 'refs/heads/main' && 'closures' || 'closures-test' }}
+          --dart-define=UPDATE_URL=${{ contains(fromJSON('["refs/heads/main","refs/heads/preview"]'), github.ref) && format('https://github.com/{0}/releases/download/latest/version.json', github.repository) || 'http://10.0.2.2:8000/version.json' }}
+          --dart-define=DATA_URL=${{ contains(fromJSON('["refs/heads/main","refs/heads/preview"]'), github.ref) && format('https://raw.githubusercontent.com/{0}/data/closures.json', github.repository) || 'http://10.0.2.2:8000/closures.json' }}
+          --dart-define=SUPABASE_URL=${{ contains(fromJSON('["refs/heads/main","refs/heads/preview"]'), github.ref) && 'https://vvnnizqzldcgqsammyej.supabase.co' || '' }}
+          --dart-define=TOPIC=${{ contains(fromJSON('["refs/heads/main","refs/heads/preview"]'), github.ref) && 'closures' || 'closures-test' }}
           --dart-define=SUPABASE_KEY=sb_publishable_KxxH7-42AjTiXkHXC1wF6A_YIBZUzTP
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: build/app/outputs/flutter-apk/app-release.apk, retention-days: 3 }
@@ -62,7 +63,7 @@ jobs:
   # Men branch web bas: njarreb l APK 3a telephone wehme abel ma yenzal lal nes.
   try:
     needs: build
-    if: github.ref != 'refs/heads/main'
+    if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/preview'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
