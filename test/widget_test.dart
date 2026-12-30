@@ -90,9 +90,9 @@ void main() {
       final routes = Trip.parseRoutes(
           '{"routes":[{"geometry":{"coordinates":[[35.5,33.8],[35.5,33.9]]}},{"geometry":{"coordinates":[[35.6,33.8],[35.5,33.9]]}}]}');
       expect(routes.first.first, [33.8, 35.5]);
-      final t = Trip(home: (lat: 33.8, lng: 35.5), work: (lat: 33.9, lng: 35.5), routes: routes).next();
+      final t = Trip(from: (lat: 33.8, lng: 35.5), to: (lat: 33.9, lng: 35.5), routes: routes).next();
       final back = Trip.fromJson(jsonDecode(jsonEncode({
-        'home': [t.home.lat, t.home.lng], 'work': [t.work.lat, t.work.lng], 'routes': t.routes, 'chosen': t.chosen,
+        'home': [t.from.lat, t.from.lng], 'work': [t.to.lat, t.to.lng], 'routes': t.routes, 'chosen': t.chosen,
       })) as Map<String, dynamic>);
       expect(back.chosen, 1);
       expect(back.next().chosen, 0);
@@ -413,7 +413,7 @@ void main() {
   });
 
   group('alerts', () {
-    final trip = Trip(home: (lat: 33.80, lng: 35.50), work: (lat: 33.90, lng: 35.50), routes: [
+    final trip = Trip(from: (lat: 33.80, lng: 35.50), to: (lat: 33.90, lng: 35.50), routes: [
       [[33.80, 35.50], [33.90, 35.50]],
     ]);
     Map<String, dynamic> at(String id, double lng, {String status = 'closed', bool area = false}) => {
