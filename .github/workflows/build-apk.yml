@@ -60,6 +60,14 @@ jobs:
           V=$(sed -n 's/^version: \([0-9.]*\).*/\1/p' pubspec.yaml)
           echo "{\"build\": ${{ github.run_number }}, \"version\": \"$V\"}" > version.json
           gh release upload latest version.json --clobber
+      # Tajribe la sa7eb l app: release wa7ado, ma byelmos "latest" wala version.json.
+      - name: Preview APK
+        if: github.ref == 'refs/heads/preview'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk feyye-ousal-preview.apk
+          gh release view preview >/dev/null 2>&1 || gh release create preview --prerelease --title "Preview (tajribe)" --notes "Tajribe abel l nasher"
+          gh release upload preview feyye-ousal-preview.apk --clobber
   # Men branch web bas: njarreb l APK 3a telephone wehme abel ma yenzal lal nes.
   try:
     needs: build
