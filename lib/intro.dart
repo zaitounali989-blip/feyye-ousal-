@@ -7,7 +7,7 @@ import 'theme.dart';
 import 'update.dart';
 import 'widgets.dart';
 
-/// Awwal fat7a: shu bya3mol l app, l maw2e3, w l bayt w l shoghol.
+/// Awwal fat7a: shu bya3mol l app, l maw2e3, w l tari2.
 class IntroPage extends StatefulWidget {
   const IntroPage({super.key});
 
@@ -98,9 +98,9 @@ class _IntroPageState extends State<IntroPage> {
                     _page(
                       IntroArt.trip,
                       tr('طريقك كل يوم', 'Your daily road', 'Votre trajet quotidien'),
-                      tr('حدّد بيتك وعملك مرة واحدة. وكلما فتحت التطبيق نخبرك إن كان على طريقك قطع.',
-                          'Set your home and work once. Each time you open the app, we tell you if there is a closure on your way.',
-                          "Indiquez une fois votre maison et votre travail. À chaque ouverture, nous signalons les coupures sur votre route."),
+                      tr('اختر من أين وإلى أين: البيت، العمل، الجامعة أو أي عنوان. وكلما فتحت التطبيق نخبرك إن كان على طريقك قطع.',
+                          'Choose from and to: home, work, university or any address. Each time you open the app, we tell you if there is a closure on your way.',
+                          "Choisissez le départ et l'arrivée : maison, travail, université ou toute adresse. À chaque ouverture, nous signalons les coupures sur votre route."),
                     ),
                   ],
                 ),
@@ -130,7 +130,7 @@ class _IntroPageState extends State<IntroPage> {
                       // Apple (5.1.1): abel so2el l iPhone, l zerr "Continue" bas, bala "Not now".
                       1 when isIPhone => tr('متابعة', 'Continue', 'Continuer'),
                       1 => tr('اسمح بالموقع', 'Allow location', 'Autoriser la position'),
-                      _ => tr('حدّد بيتك وعملك', 'Set home and work', 'Définir maison et travail'),
+                      _ => tr('حدّد طريقك', 'Set your route', 'Définir votre trajet'),
                     }),
                   ),
                   // Byeb2a l matra7 ma7jouz la ma yenatto l zrar.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'places.dart';
 import 'settings.dart';
 import 'theme.dart';
 
@@ -139,11 +140,12 @@ class RoadRow extends StatelessWidget {
       );
 }
 
-/// Ta7did l bayt aw l shoghol.
+/// Ta7did 3enwen ma7fouz.
 class SpotPanel extends StatelessWidget {
   SpotPanel(
-      {super.key, required this.isHome, required this.busy, required this.onCancel, required this.onPlace, required this.onHere, this.name});
-  final bool isHome, busy;
+      {super.key, required this.end, required this.busy, required this.onCancel, required this.onPlace, required this.onHere, this.name});
+  final End? end;
+  final bool busy;
   final String? name;
   final VoidCallback onCancel, onPlace, onHere;
 
@@ -157,7 +159,11 @@ class SpotPanel extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.fromLTRB(20, 18, 20, 14),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(name != null ? tr('أين «$name»؟', 'Where is “$name”?', 'Où est « $name » ?') : isHome ? tr('أين البيت؟', 'Where is the home?', 'Où est la maison ?') : tr('أين مكان العمل؟', 'Where is the workplace?', 'Où est le lieu de travail ?'),
+              Text(name != null ? tr('أين «$name»؟', 'Where is “$name”?', 'Où est « $name » ?') : switch (end) {
+                End.from => tr('من أين؟', 'From where?', "D'où ?"),
+                End.to => tr('إلى أين؟', 'To where?', 'Vers où ?'),
+                null => tr('أين العنوان؟', 'Where is the address?', "Où est l'adresse ?"),
+              },
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.35)),
               Text(tr('ابحث عنه فوق، أو حرّك الخريطة حتى تصير العلامة فوقه.', 'Search for it above, or move the map until the marker is on it.', 'Cherchez en haut, ou déplacez la carte pour placer le repère dessus.'), style: TextStyle(fontSize: 16, height: 1.6)),
               SizedBox(height: 6),
@@ -167,9 +173,7 @@ class SpotPanel extends StatelessWidget {
               SizedBox(height: 14),
               FilledButton(
                   onPressed: onPlace,
-                  child: Text(isHome
-                      ? tr('احفظ البيت هنا', 'Save the home here', 'Enregistrer la maison ici')
-                      : tr('احفظ العمل هنا', 'Save the workplace here', 'Enregistrer le travail ici'))),
+                  child: Text(tr('احفظ هذا العنوان', 'Save this address', 'Enregistrer cette adresse'))),
               SizedBox(height: 10),
               Row(spacing: 10, children: [
                 Expanded(

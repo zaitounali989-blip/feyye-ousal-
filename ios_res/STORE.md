@@ -28,7 +28,7 @@ L project ma mawjoud bel repo: `flutter create` + `ios_res/setup.rb` bya3mlou (w
 
 • الطرقات المقطوعة على الخريطة، مع وقت الخبر
 • طريق بديلة تتجنّب القطع المعروف
-• احفظ بيوتك وأماكن عملك، واعرف وضع طريقك كلما فتحت التطبيق
+• اختر من أين وإلى أين من عناوينك المحفوظة، واعرف وضع طريقك كلما فتحت التطبيق
 • بحث عن الأماكن والمحلات في لبنان
 • اسمع الوضع بصوت عربي
 • ملخص اليوم
@@ -43,7 +43,7 @@ Feyye Ousal? gathers news of road closures in Lebanon and puts them on a map. If
 
 • Closed roads on the map, with the time of the news
 • Other routes that avoid known closures
-• Save your homes and workplaces, and see how your road is each time you open the app
+• Pick from and to from your saved addresses, and see how your road is each time you open the app
 • Search for places and shops in Lebanon
 • Hear the situation read aloud
 • Daily summary

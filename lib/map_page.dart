@@ -32,7 +32,8 @@ import 'widgets.dart';
 TextDirection _direction(String s) =>
     RegExp(r'[\u0600-\u06FF]').hasMatch(s) ? TextDirection.rtl : TextDirection.ltr;
 
-enum _Picking { none, home, work, to, from }
+/// [spot]: 3enwen ma7fouz. [to]/[from]: directions la marra we7de.
+enum _Picking { none, spot, to, from }
 
 /// 2ate3 3a tari2 l shakhes aw 2arib menno.
 typedef _Block = ({Hit hit, String name, String when, Object item, VoidCallback open});
@@ -72,8 +73,8 @@ class _MapPageState extends State<MapPage> {
   SavedPlace? _moving;
   Place? _spotFound;
 
-  /// Ba3d l bayt mnes2al 3al shoghol (awwal marra bas).
-  bool _chain = false;
+  /// L 3enwen l jdid la ayya la2i7a? Null: bas mnzido.
+  End? _end;
   bool _planningTrips = false;
   final _noTrip = <(Spot, Spot)>{};
   DateTime? _left;
@@ -86,7 +87,7 @@ class _MapPageState extends State<MapPage> {
   static const _peek = .34;
   static const _warn = Color(0xFF9A5B00);
 
-  /// L tari2 li 3am nfarjiya: l directions awwal, w iza ma fi, l bayt w l shoghol.
+  /// L tari2 li 3am nfarjiya: l directions awwal, w iza ma fi, l tari2 l mkhtara.
   List<List<double>>? get _active => _dirs?.route ?? _trip?.route;
   bool _locating = false;
 
@@ -114,8 +115,8 @@ class _MapPageState extends State<MapPage> {
       if (!mounted) return;
       _book.value = s;
       setState(() {});
-      // Abel ma yousal l GPS: l bayt, mesh nos beirut.
-      if (s.home case final h? when _me == null) _center(h.spot);
+      // Abel ma yousal l GPS: "men", mesh nos beirut.
+      if (s.from case final h? when _me == null) _center(h.spot);
       _draw();
       _markSeen();
       _planTrips();
@@ -140,8 +141,8 @@ class _MapPageState extends State<MapPage> {
     Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
     if (settings.startTrip) {
       settings.startTrip = false;
-      _pick = _Picking.home;
-      _chain = true;
+      _pick = _Picking.spot;
+      _end = End.from;
     }
     _showSaved();
     _refresh();
@@ -175,17 +176,21 @@ class _MapPageState extends State<MapPage> {
     Alerts.markSeen(trips, news).catchError((Object e) => debugPrint('alerts: $e'));
   }
 
-  Future<void> _setAlerts(bool on) async {
+  /// L tanbih la kel tari2 la7ala. Bas ma yeb2a wala we7de, mnwa22ef kel shi.
+  Future<void> _setAlert(Way way, bool on) async {
     try {
-      if (on && !await Alerts.turnOn()) {
-        if (mounted) _say(tr('اسمح بالإشعارات من إعدادات الهاتف', 'Allow notifications in your phone settings', 'Autorisez les notifications dans les réglages du téléphone'));
-        return;
+      final next = _saved.watch(way, on);
+      if (on && !_alerts) {
+        if (!await Alerts.turnOn()) {
+          if (mounted) _say(tr('اسمح بالإشعارات من إعدادات الهاتف', 'Allow notifications in your phone settings', 'Autorisez les notifications dans les réglages du téléphone'));
+          return;
+        }
+        Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
       }
-      if (!on) await Alerts.turnOff();
+      if (next.watched.isEmpty) await Alerts.turnOff();
       if (!mounted) return;
-      setState(() => _alerts = on);
-      if (on) Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
-      _markSeen();
+      _alerts = next.watched.isNotEmpty;
+      _setSaved(_saved.watch(way, on));
     } catch (e) {
       debugPrint('alerts: $e');
       if (mounted) _say(tr('تعذّر تشغيل التنبيه', 'Could not turn on alerts', "Impossible d'activer les alertes"));
@@ -480,13 +485,13 @@ class _MapPageState extends State<MapPage> {
     _markSeen();
   }
 
-  /// Bi zid bayt/shoghol, aw bi ghayyer mawke3 [moving].
-  void _pickSpot(Kind kind, {SavedPlace? moving, bool chain = false}) {
+  /// Bi zid 3enwen (w byen7at b [end]), aw bi ghayyer mawke3 [moving].
+  void _pickSpot({End? end, SavedPlace? moving}) {
     setState(() {
       _moving = moving;
       _spotFound = null;
-      _chain = chain;
-      _pick = kind == Kind.home ? _Picking.home : _Picking.work;
+      _end = end;
+      _pick = _Picking.spot;
     });
     final at = moving?.spot;
     at == null
@@ -497,7 +502,7 @@ class _MapPageState extends State<MapPage> {
   void _stopPicking() => setState(() {
         _pick = _Picking.none;
         _moving = null;
-        _chain = false;
+        _end = null;
       });
 
   Future<void> _spotHere() async {
@@ -511,55 +516,46 @@ class _MapPageState extends State<MapPage> {
     final at = _map?.cameraPosition?.target;
     if (at == null) return _say(tr('انتظر حتى تظهر الخريطة', 'Wait for the map to appear', "Attendez l'affichage de la carte"));
     final spot = (lat: at.latitude, lng: at.longitude);
-    final kind = _pick == _Picking.home ? Kind.home : Kind.work;
-    final moving = _moving;
+    final moving = _moving, end = _end;
     final SavedPlace place;
     if (moving != null) {
       place = moving.edit(spot: spot);
       _setSaved(_saved.replace(place));
     } else {
-      // Awwal wa7ad esmo "البيت"/"العمل" bala so2al. Ba3do lezem esem la nfarre2.
-      final others = _saved.of(kind).length;
-      var name = '';
-      if (others > 0) {
-        final found = _spotFound;
-        final near = found != null &&
-            metersBetween(found.spot.lat, found.spot.lng, spot.lat, spot.lng) < 300;
-        final answer = await showModalBottomSheet<Object>(
-          context: context,
-          showDragHandle: true,
-          isScrollControlled: true,
-          backgroundColor: Sign.surface,
-          builder: (_) => PointerInterceptor(
-              child: NameForm(
-                  title: tr('ماذا نسمّيه؟', 'What should we call it?', 'Quel nom lui donner ?'),
-                  name: near ? found.name.characters.take(30).toString() : '${kindName(kind)} ${others + 1}')),
-        );
-        if (answer is! String || !mounted) return;
-        name = answer;
-      }
-      place = SavedPlace(id: '${DateTime.now().microsecondsSinceEpoch}', kind: kind, spot: spot, name: name);
-      _setSaved(_saved.add(place));
+      final found = _spotFound;
+      final near = found != null &&
+          metersBetween(found.spot.lat, found.spot.lng, spot.lat, spot.lng) < 300;
+      final answer = await showModalBottomSheet<Object>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        backgroundColor: Sign.surface,
+        builder: (_) => PointerInterceptor(
+            child: NameForm(
+                title: tr('ماذا نسمّي هذا العنوان؟', 'What should we call this address?', 'Quel nom donner à cette adresse ?'),
+                name: near ? found.name.characters.take(30).toString() : tr('عنوان ${_saved.places.length + 1}', 'Address ${_saved.places.length + 1}', 'Adresse ${_saved.places.length + 1}'),
+                ideas: [
+                  for (final n in [homeName, workName, tr('الجامعة', 'University', 'Université')])
+                    if (!_saved.places.any((p) => p.label == n)) n,
+                ])),
+      );
+      if (answer is! String || !mounted) return;
+      place = SavedPlace(id: '${DateTime.now().microsecondsSinceEpoch}', name: answer, spot: spot);
+      _setSaved(_saved.add(place, end));
     }
     HapticFeedback.lightImpact();
-    final next = _chain && kind == Kind.home && _saved.of(Kind.work).isEmpty;
-    if (next) {
-      _pickSpot(Kind.work);
-    } else {
-      setState(() {
-        _pick = _Picking.none;
-        _moving = null;
-      });
-    }
     _say(tr('حُفظ «${place.label}»', '“${place.label}” saved', '« ${place.label} » enregistré'));
+    // Awwal marra: ba3d "men" mnkammel deghre 3a "ila".
+    if (moving == null && end == End.from && _saved.places.length == 1) return _pickSpot(end: End.to);
+    _stopPicking();
     await _planTrips();
     final trip = _trip;
-    if (!next && mounted && !_picking && _dirs == null && trip != null && (trip.home == spot || trip.work == spot)) {
+    if (mounted && !_picking && _dirs == null && trip != null && (trip.from == spot || trip.to == spot)) {
       _showRoute(trip);
     }
   }
 
-  /// Bye7sob l toro2 l ne2sa ben l bayt w l marakez. Bala internet, bi jarreb ma3 l akhbar l jeye.
+  /// Bye7sob l toro2 l ne2sa ben l 3anewin. Bala internet, bi jarreb ma3 l akhbar l jeye.
   Future<void> _planTrips() async {
     if (_planningTrips) return;
     _planningTrips = true;
@@ -592,62 +588,15 @@ class _MapPageState extends State<MapPage> {
         MaterialPageRoute<void>(
             builder: (_) => PlacesPage(
                   saved: _book,
-                  onAdd: (k) => back(() => _pickSpot(k)),
-                  onMove: (p) => back(() => _pickSpot(p.kind, moving: p)),
+                  alerts: Alerts.supported,
+                  onAdd: () => back(_pickSpot),
+                  onMove: (p) => back(() => _pickSpot(moving: p)),
+                  onUnwatch: (w) => _setAlert(w, false),
                   onChange: (s) {
                     _setSaved(s);
                     _planTrips();
                   },
                 )));
-  }
-
-  /// Wa7ad: deghre. Aktar: aya wa7ad? Wala wa7ad: zido.
-  void _goKind(Kind kind) {
-    final all = _saved.of(kind);
-    if (all.isEmpty) return _pickSpot(kind);
-    if (all.length == 1) {
-      _goSaved(all.first);
-      return;
-    }
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: Sign.surface,
-      builder: (sheet) => PointerInterceptor(
-        child: SafeArea(
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
-                child: Text(tr('إلى أين؟', 'Where to?', 'Où allez-vous ?'),
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Sign.text)),
-              ),
-              for (final p in all)
-                ListTile(
-                  contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                  leading: Icon(kindIcon(kind), color: Sign.accent, size: 28),
-                  title: Text(p.label, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Sign.text)),
-                  onTap: () {
-                    Navigator.pop(sheet);
-                    _goSaved(p);
-                  },
-                ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(20, 6, 20, 14),
-                child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheet);
-                      _openPlaces();
-                    },
-                    icon: Icon(Icons.edit_outlined),
-                    label: Text(tr('أضف أو عدّل أو احذف', 'Add, edit or delete', 'Ajouter, modifier ou supprimer'))),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
   }
 
   void _showRoute(Trip trip) => _fit(trip.route, bottom: _peek + .06);
@@ -675,13 +624,20 @@ class _MapPageState extends State<MapPage> {
     _showRoute(trip);
   }
 
-  void _chooseDaily(SavedPlace p) {
+  void _setWay(Saved next) {
     HapticFeedback.selectionClick();
-    _setSaved(_saved.choose(p));
-    if (_trip case final t?) _showRoute(t);
+    _setSaved(next);
+    if (next.tooClose) return _say(tr('العنوانان قريبان جداً', 'The two addresses are too close', 'Les deux adresses sont trop proches'));
+    if (_trip case final t?) return _showRoute(t);
     _planTrips().then((_) {
       if (_trip case final t? when mounted && !_picking && _dirs == null) _showRoute(t);
     });
+  }
+
+  /// "Men mawke3e l an": l GPS byetghayyar, fa mne7sob deghre badal ma n7fazo.
+  void _fromHere() {
+    final to = _saved.to;
+    to == null ? _startDirections() : _goSaved(to);
   }
 
   // ---- Directions ----
@@ -730,7 +686,7 @@ class _MapPageState extends State<MapPage> {
     return me;
   }
 
-  /// Kabse we7de: men hon 3al bayt aw 3al shoghol.
+  /// Kabse we7de: men hon 3a 3enwen ma7fouz.
   Future<void> _goSaved(SavedPlace p) async {
     if (_planning || _locating) return;
     final spot = p.spot;
@@ -856,6 +812,7 @@ class _MapPageState extends State<MapPage> {
     }
     await map.addImage('home', await _image(null, ratio, icon: Icons.home));
     await map.addImage('work', await _image(null, ratio, icon: Icons.work));
+    await map.addImage('place', await _image(null, ratio, icon: Icons.place));
     await map.addImage('to', await _image(null, ratio, icon: Icons.flag));
     await map.addImage('from', await _image(null, ratio, icon: Icons.directions_car));
     await map.addImage('me', await _dot(ratio));
@@ -1014,9 +971,10 @@ class _MapPageState extends State<MapPage> {
     }
     if (dirs == null) {
       for (final p in _saved.places) {
+        final icon = p.isHome ? 'home' : p.isWork ? 'work' : 'place';
         symbols.add(SymbolOptions(
-            geometry: LatLng(p.spot.lat, p.spot.lng), iconImage: p.kind.name, iconSize: iconSize));
-        data.add({'kind': p.kind.name});
+            geometry: LatLng(p.spot.lat, p.spot.lng), iconImage: icon, iconSize: iconSize));
+        data.add({'kind': icon});
       }
     }
     if (_me case final me?) {
@@ -1179,16 +1137,19 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  Widget _chips() {
-    return Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final k in Kind.values)
-        MapChip(icon: kindIcon(k), label: kindName(k), onTap: () => _goKind(k)),
-      MapChip(
-          icon: Icons.today_outlined,
-          label: tr('ملخص اليوم', 'Today', "Aujourd'hui"),
-          onTap: _openHistory),
-    ]);
-  }
+  /// Kabse 3a 3enwen: men mawke3ak la hounik.
+  Widget _chips() => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(spacing: 8, children: [
+          for (final p in _saved.places)
+            MapChip(icon: placeIcon(p), label: p.label, onTap: () => _goSaved(p)),
+          MapChip(
+              icon: Icons.today_outlined,
+              label: tr('ملخص اليوم', 'Today', "Aujourd'hui"),
+              onTap: _openHistory),
+        ]),
+      );
 
   void _openSettings() => showModalBottomSheet<void>(
         context: context,
@@ -1277,7 +1238,7 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  /// Jaweb "Feyye ousal?" bas ykoun fi bayt w shoghol.
+  /// Jaweb "Feyye ousal?" bas ykoun fi tari2 mkhtara.
   ({Color color, String title, String detail})? _tripAnswer(int closed, String? checked) {
     final route = _active;
     if (route == null) return null;
@@ -1512,92 +1473,84 @@ class _MapPageState extends State<MapPage> {
         ),
       );
 
-  /// Dayman mbayyan: hon l shakhes bi zid, bi 3addel w bye7zof.
-  Widget _placesTile() {
-    final all = _saved.places;
-    return ListTile(
-      contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      leading: Icon(Icons.bookmark_outline, color: Sign.accent),
-      title: Text(all.isEmpty ? tr('أضف بيتك وعملك', 'Add your home and work', 'Ajouter maison et travail') : tr('أماكني', 'My places', 'Mes lieux'),
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Sign.text)),
-      subtitle: Text(
-          all.isEmpty
-              ? tr('لتعرف إن كان على طريقك قطع', 'To know if your route has a closure', 'Pour savoir si votre trajet est coupé')
-              : [for (final p in all) p.label].join(sep),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
-      trailing: all.isEmpty
-          ? Icon(Icons.add, color: Sign.accent)
-          : Text(tr('أضف أو عدّل', 'Add or edit', 'Ajouter ou modifier'),
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Sign.accent)),
-      onTap: all.isEmpty ? () => _pickSpot(Kind.home, chain: true) : _openPlaces,
-    );
-  }
-
-  Widget _dailyChoice(String label, Kind kind, SavedPlace now) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 4, 20, 4),
-        child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(label, style: TextStyle(fontSize: 14, color: Sign.muted)),
-          for (final p in _saved.of(kind))
-            ChoiceChip(
-                label: Text(p.label), selected: p.id == now.id, onSelected: (_) => _chooseDaily(p)),
-        ]),
-      );
-
-  Widget _tripTile(Trip trip) {
-    final home = _saved.home!, work = _saved.work!;
-    final blocks = _blocks(trip.route);
+  /// "Men" w "ila", w ta7ton shu fi 3al tari2.
+  Widget _wayTile() {
+    final way = _saved.way, trip = _trip;
+    final blocks = trip == null ? const <_Block>[] : _blocks(trip.route);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(20, 8, 8, 0),
+        padding: EdgeInsetsDirectional.fromSTEB(20, 4, 8, 6),
         child: Row(children: [
           Expanded(
-              child: InkWell(
-            onTap: () => _showRoute(trip),
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: Text(tr('طريقك بين ${home.label} و${work.label}', 'Your route: ${home.label} to ${work.label}', 'Votre trajet : ${home.label} à ${work.label}'),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
-          )),
-          if (trip.routes.length > 1)
-            TextButton(onPressed: _otherRoute, child: Text(tr('طريق أخرى', 'Other route', 'Autre trajet'))),
+              child: Text(tr('طريقك', 'Your route', 'Votre trajet'),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Sign.text))),
+          if (_saved.places.isNotEmpty)
+            TextButton(onPressed: _openPlaces, child: Text(tr('عناويني', 'My addresses', 'Mes adresses'))),
         ]),
       ),
-      if (_saved.of(Kind.home).length > 1) _dailyChoice(tr('من', 'From', 'De'), Kind.home, home),
-      if (_saved.of(Kind.work).length > 1) _dailyChoice(tr('إلى', 'To', 'À'), Kind.work, work),
-      if (Alerts.supported)
-        SwitchListTile(
-          contentPadding: EdgeInsets.symmetric(horizontal: 20),
-          title: Text(tr('نبّهني إذا انقطعت', 'Alert me if it closes', 'M’alerter si elle est coupée'),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Sign.text)),
-          subtitle: Text(
-              _saved.of(Kind.work).length > 1
-                  ? tr('عن طرقات كل أماكن عملك من «${home.label}»، حتى لو كان التطبيق مغلقاً، من 5 صباحاً حتى 11 ليلاً.',
-                      'For the routes from “${home.label}” to all your workplaces, even when the app is closed, 5 am to 11 pm.',
-                      'Pour les trajets de « ${home.label} » vers tous vos lieux de travail, même application fermée, de 5 h à 23 h.')
-                  : tr('حتى لو كان التطبيق مغلقاً. يصلك عادة خلال دقائق من نشر الخبر، من 5 صباحاً حتى 11 ليلاً.',
-                  'Even when the app is closed. Usually within minutes of the news, 5 am to 11 pm.',
-                  "Même application fermée. En général quelques minutes après l'info, de 5 h à 23 h."),
-              style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
-          value: _alerts,
-          onChanged: _setAlerts,
+      Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(20, 6, 6, 6),
+        child: WayPicker(
+          saved: _saved,
+          onChoose: (end, id) => _setWay(_saved.choose(end, id)),
+          onSwap: () => _setWay(_saved.swap()),
+          onHere: _fromHere,
+          onNew: (end) => _pickSpot(end: end),
         ),
-      if (blocks.isEmpty)
+      ),
+      if (way == null)
         Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: Text(tr('لا خبر عن قطع عليها أو قربها.', 'No news of closures on it or near it.', 'Aucune coupure signalée dessus ou à proximité.'),
-              style: TextStyle(fontSize: 14, color: Sign.muted)),
+          padding: EdgeInsets.fromLTRB(20, 4, 20, 10),
+          child: Text(tr('اختر من أين وإلى أين، لتعرف إن كان على طريقك قطع.', 'Choose from and to, to know if your route has a closure.', 'Choisissez le départ et l’arrivée pour savoir si votre trajet est coupé.'),
+              style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+        )
+      else ...[
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, 6, 20, 4),
+          child: Row(spacing: 10, children: [
+            Expanded(
+              child: FilledButton(
+                  onPressed: _planning || _saved.tooClose ? null : () => _goWay(way),
+                  child: Text(tr('الوقت والطرقات', 'Time and routes', 'Durée et trajets'))),
+            ),
+            if (trip != null && trip.routes.length > 1)
+              OutlinedButton(onPressed: _otherRoute, child: Text(tr('طريق أخرى', 'Other route', 'Autre trajet'))),
+          ]),
         ),
-      for (final b in blocks)
-        RoadRow(
-          mark: b.hit == Hit.onRoute ? Mark.closed : Mark.near,
-          title: b.name,
-          subtitle: '${b.hit == Hit.onRoute ? tr('على طريقك', 'On your route', 'Sur votre trajet') : tr('قرب طريقك', 'Near your route', 'Près de votre trajet')}$sep${b.when}',
-          onTap: b.open,
-        ),
+        if (Alerts.supported)
+          SwitchListTile(
+            contentPadding: EdgeInsets.symmetric(horizontal: 20),
+            title: Text(tr('نبّهني إذا انقطعت', 'Alert me if it closes', 'M’alerter si elle est coupée'),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Sign.text)),
+            subtitle: Text(
+                tr('لهذه الطريق، حتى لو كان التطبيق مغلقاً. يصلك عادة خلال دقائق من نشر الخبر، من 5 صباحاً حتى 11 ليلاً.',
+                    'For this route, even when the app is closed. Usually within minutes of the news, 5 am to 11 pm.',
+                    "Pour ce trajet, même application fermée. En général quelques minutes après l'info, de 5 h à 23 h."),
+                style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+            value: _alerts && _saved.isWatched,
+            onChanged: _saved.tooClose ? null : (on) => _setAlert(way, on),
+          ),
+        if (trip != null && blocks.isEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Text(tr('لا خبر عن قطع عليها أو قربها.', 'No news of closures on it or near it.', 'Aucune coupure signalée dessus ou à proximité.'),
+                style: TextStyle(fontSize: 14, color: Sign.muted)),
+          ),
+        for (final b in blocks)
+          RoadRow(
+            mark: b.hit == Hit.onRoute ? Mark.closed : Mark.near,
+            title: b.name,
+            subtitle: '${b.hit == Hit.onRoute ? tr('على طريقك', 'On your route', 'Sur votre trajet') : tr('قرب طريقك', 'Near your route', 'Près de votre trajet')}$sep${b.when}',
+            onTap: b.open,
+          ),
+      ],
     ]);
+  }
+
+  Future<void> _goWay(Way way) {
+    final from = _saved.find(way.from)!, to = _saved.find(way.to)!;
+    _found = Place(to.label, '', to.spot, 16);
+    return _planDirections(from.spot, to.spot);
   }
 
   Widget _list(ScrollController? scroll) {
@@ -1621,8 +1574,7 @@ class _MapPageState extends State<MapPage> {
       ),
       if (_offline) _offlineTile(),
       if (_dirs case final d?) _directionsTile(d) else _verdict(),
-      if (_dirs == null) _placesTile(),
-      if (_dirs == null && _trip != null) _tripTile(_trip!),
+      if (_dirs == null) _wayTile(),
       if (_dirs == null) _summaryTile(),
       if (_news == null && !_failed)
         const LoadingRows()
@@ -1685,10 +1637,9 @@ class _MapPageState extends State<MapPage> {
                     if (_update case final u?) _updateBar(u),
                   if (_picking)
                     PlaceSearch(
-                      key: ValueKey(_pick),
+                      key: ValueKey((_pick, _end)),
                       hint: switch (_pick) {
-                        _Picking.home => tr('ابحث عن بيتك', 'Search for your home', 'Cherchez votre maison'),
-                        _Picking.work => tr('ابحث عن مكان عملك', 'Search for your workplace', 'Cherchez votre lieu de travail'),
+                        _Picking.spot => tr('ابحث عن العنوان', 'Search for the address', "Cherchez l'adresse"),
                         _Picking.from => tr('ابحث عن نقطة الانطلاق', 'Search for your start', 'Cherchez votre départ'),
                         _ => tr('ابحث عن وجهتك', 'Search for your destination', 'Cherchez votre destination'),
                       },
@@ -1713,7 +1664,7 @@ class _MapPageState extends State<MapPage> {
                       onCancel: () => setState(() => _pick = _Picking.none),
                       onPlace: (fromMe) => _placeEnd(fromMe: fromMe)),
                   _ => SpotPanel(
-                      isHome: _pick == _Picking.home,
+                      end: _end,
                       busy: _locating,
                       name: _moving?.label,
                       onCancel: _stopPicking,

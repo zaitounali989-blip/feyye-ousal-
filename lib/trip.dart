@@ -33,21 +33,21 @@ List<List<double>> densify(List<List<double>> line, double step) {
   return out;
 }
 
-/// Bayt, shoghol, w l toro2 li mmkin yemshe 3layon. Ma7fouz 3a hal telephone bas.
+/// Men 3enwen la 3enwen, w l toro2 li mmkin yemshe 3layon. Ma7fouz 3a hal telephone bas.
 class Trip {
-  Trip({required this.home, required this.work, required this.routes, this.chosen = 0});
+  Trip({required this.from, required this.to, required this.routes, this.chosen = 0});
 
-  final Spot home, work;
+  final Spot from, to;
   final List<List<List<double>>> routes;
   final int chosen;
 
   List<List<double>> get route => routes[chosen];
   Trip next() =>
-      Trip(home: home, work: work, routes: routes, chosen: (chosen + 1) % routes.length);
+      Trip(from: from, to: to, routes: routes, chosen: (chosen + 1) % routes.length);
 
   Map<String, dynamic> toJson() => {
-        'home': [home.lat, home.lng],
-        'work': [work.lat, work.lng],
+        'home': [from.lat, from.lng],
+        'work': [to.lat, to.lng],
         'routes': routes,
         'chosen': chosen,
       };
@@ -62,8 +62,8 @@ class Trip {
     Spot spot(Object? v) =>
         (lat: ((v as List)[0] as num).toDouble(), lng: (v[1] as num).toDouble());
     return Trip(
-      home: spot(j['home']),
-      work: spot(j['work']),
+      from: spot(j['home']),
+      to: spot(j['work']),
       routes: [
         for (final r in j['routes'] as List)
           [
@@ -76,17 +76,17 @@ class Trip {
 
   /// OSRM taba3 FOSSGIS: free, la isti3mel khafif (talab wa7ad bas yet8ayyar l 3enwen).
   /// Byeb3at mawke3 m2arrab (~100 metr), mesh l bayt bel zabet.
-  static Future<Trip> plan(Spot home, Spot work) async {
+  static Future<Trip> plan(Spot from, Spot to) async {
     String at(Spot s) => '${s.lng.toStringAsFixed(3)},${s.lat.toStringAsFixed(3)}';
     final res = await http.get(
       Uri.parse('https://routing.openstreetmap.de/routed-car/route/v1/driving/'
-          '${at(home)};${at(work)}?overview=full&geometries=geojson&alternatives=true'),
+          '${at(from)};${at(to)}?overview=full&geometries=geojson&alternatives=true'),
       headers: agent,
     ).timeout(const Duration(seconds: 20));
     if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}');
     final routes = parseRoutes(res.body);
     if (routes.isEmpty) throw StateError('no route');
-    return Trip(home: home, work: work, routes: routes);
+    return Trip(from: from, to: to, routes: routes);
   }
 
   static List<List<List<double>>> parseRoutes(String body) => [

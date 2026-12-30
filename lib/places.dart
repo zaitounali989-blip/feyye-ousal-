@@ -5,90 +5,115 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'settings.dart';
 import 'trip.dart';
 
-enum Kind { home, work }
+enum End { from, to }
 
-String kindName(Kind k) =>
-    k == Kind.home ? tr('البيت', 'Home', 'Maison') : tr('العمل', 'Work', 'Travail');
+const _homes = {'البيت', 'Home', 'Maison'}, _works = {'العمل', 'Work', 'Travail'};
+String get homeName => tr('البيت', 'Home', 'Maison');
+String get workName => tr('العمل', 'Work', 'Travail');
 
-/// Bayt aw markaz shoghol. Esem fade ya3ne l esem l 3ade: "البيت" aw "العمل".
+/// 3enwen ma7fouz, b ayya esem: bayt, shoghol, jem3a... Byenfa3 "men" aw "ila".
 class SavedPlace {
-  const SavedPlace({required this.id, required this.kind, required this.spot, this.name = ''});
-  SavedPlace.fromJson(Map<String, dynamic> j)
-      : id = j['id'] as String,
-        kind = j['kind'] == 'home' ? Kind.home : Kind.work,
-        name = j['name'] as String,
-        spot = (lat: (j['lat'] as num).toDouble(), lng: (j['lng'] as num).toDouble());
+  const SavedPlace({required this.id, required this.name, required this.spot});
+  factory SavedPlace.fromJson(Map<String, dynamic> j) {
+    final name = j['name'] as String;
+    return SavedPlace(
+      id: j['id'] as String,
+      // Abel 0.17 ken kel 3enwen ya bayt ya shoghol, w l awwal bala esem.
+      name: name.isNotEmpty ? name : j['kind'] == 'home' ? 'البيت' : 'العمل',
+      spot: (lat: (j['lat'] as num).toDouble(), lng: (j['lng'] as num).toDouble()),
+    );
+  }
 
   final String id, name;
-  final Kind kind;
   final Spot spot;
 
-  String get label => name.isEmpty ? kindName(kind) : name;
+  bool get isHome => _homes.contains(name);
+  bool get isWork => _works.contains(name);
+  String get label => isHome ? homeName : isWork ? workName : name;
+
   SavedPlace edit({String? name, Spot? spot}) =>
-      SavedPlace(id: id, kind: kind, name: name ?? this.name, spot: spot ?? this.spot);
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'kind': kind.name, 'name': name, 'lat': spot.lat, 'lng': spot.lng};
+      SavedPlace(id: id, name: name ?? this.name, spot: spot ?? this.spot);
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'lat': spot.lat, 'lng': spot.lng};
 }
 
-/// Kel l byout w l marakez, w l toro2 baynon. Ma7fouzin 3a hal telephone bas.
+/// Men 3enwen la 3enwen.
+typedef Way = ({String from, String to});
+
+/// L 3anewin, w l toro2 baynon. Ma7fouzin 3a hal telephone bas.
 class Saved {
-  const Saved({this.places = const [], this.trips = const [], this.homeId, this.workId});
+  const Saved({this.places = const [], this.trips = const [], this.fromId, this.toId, this.watched = const []});
 
   final List<SavedPlace> places;
   final List<Trip> trips;
 
-  /// L mkhtarin hala2: tari2 kel yom baynon.
-  final String? homeId, workId;
+  /// L mkhtarin hala2 bel la2i7ten.
+  final String? fromId, toId;
 
-  List<SavedPlace> of(Kind k) => [for (final p in places) if (p.kind == k) p];
+  /// L toro2 li mnnabbeh 3anon.
+  final List<Way> watched;
 
-  SavedPlace? _pick(Kind k, String? id) {
-    final all = of(k);
-    return all.where((p) => p.id == id).firstOrNull ?? all.firstOrNull;
+  SavedPlace? find(String? id) => places.where((p) => p.id == id).firstOrNull;
+  SavedPlace? get from => find(fromId);
+  SavedPlace? get to => find(toId);
+  Way? get way => from == null || to == null ? null : (from: fromId!, to: toId!);
+
+  Trip? _tripOf(Way? w) {
+    final a = find(w?.from)?.spot, b = find(w?.to)?.spot;
+    return a == null || b == null ? null : trips.where((t) => t.from == a && t.to == b).firstOrNull;
   }
 
-  SavedPlace? get home => _pick(Kind.home, homeId);
-  SavedPlace? get work => _pick(Kind.work, workId);
+  Trip? get trip => _tripOf(way);
+  List<Trip> get daily => [for (final w in watched) ?_tripOf(w)];
+  bool get isWatched => watched.contains(way);
 
-  Trip? _between(SavedPlace? h, SavedPlace? w) => h == null || w == null
-      ? null
-      : trips.where((t) => t.home == h.spot && t.work == w.spot).firstOrNull;
-
-  Trip? get trip => _between(home, work);
-
-  /// Men l bayt l mkhtar la kel l marakez: hawde li mnnabbeh 3anon.
-  List<Trip> get daily => [for (final w in of(Kind.work)) ?_between(home, w)];
+  static bool _tooClose(Spot a, Spot b) => metersBetween(a.lat, a.lng, b.lat, b.lng) < 300;
+  bool get tooClose => way != null && _tooClose(from!.spot, to!.spot);
 
   /// Toro2 lezem ten7eseb ba3d.
   List<(Spot, Spot)> get missing => [
-        if (home case final h?)
-          for (final w in of(Kind.work))
-            if (_between(h, w) == null &&
-                metersBetween(h.spot.lat, h.spot.lng, w.spot.lat, w.spot.lng) >= 300)
-              (h.spot, w.spot),
+        for (final w in {?way, ...watched})
+          if (_tripOf(w) == null && !_tooClose(find(w.from)!.spot, find(w.to)!.spot))
+            (find(w.from)!.spot, find(w.to)!.spot),
       ];
 
-  Saved _copy({List<SavedPlace>? places, List<Trip>? trips, String? homeId, String? workId}) {
+  Saved _with({List<SavedPlace>? places, List<Trip>? trips, String? from, String? to, List<Way>? watched}) {
     final all = places ?? this.places;
-    bool has(Kind k, Spot s) => all.any((p) => p.kind == k && p.spot == s);
-    return Saved(
+    bool has(String? id) => all.any((p) => p.id == id);
+    bool at(Spot s) => all.any((p) => p.spot == s);
+    final a = from ?? fromId, b = to ?? toId;
+    final next = Saved(
       places: all,
-      trips: [
-        for (final t in trips ?? this.trips)
-          if (has(Kind.home, t.home) && has(Kind.work, t.work)) t,
-      ],
-      homeId: homeId ?? this.homeId,
-      workId: workId ?? this.workId,
+      trips: [for (final t in trips ?? this.trips) if (at(t.from) && at(t.to)) t],
+      fromId: has(a) ? a : null,
+      toId: has(b) ? b : null,
+      watched: [for (final w in watched ?? this.watched) if (has(w.from) && has(w.to)) w],
     );
+    // Kel tari2 fiya mi2et l no2at: mnkhalle l lezme w ekher kam we7de bas.
+    final keep = {next.trip, ...next.daily, ...next.trips.reversed.take(6)};
+    return Saved(places: next.places, trips: [for (final t in next.trips) if (keep.contains(t)) t],
+        fromId: next.fromId, toId: next.toId, watched: next.watched);
   }
 
-  Saved add(SavedPlace p) => _copy(places: [...places, p]).choose(p);
-  Saved replace(SavedPlace p) => _copy(places: [for (final o in places) o.id == p.id ? p : o]);
-  Saved remove(SavedPlace p) => _copy(places: [for (final o in places) if (o.id != p.id) o]);
-  Saved choose(SavedPlace p) =>
-      p.kind == Kind.home ? _copy(homeId: p.id) : _copy(workId: p.id);
-  Saved withTrip(Trip t) => _copy(trips: [
-        for (final o in trips) if (o.home != t.home || o.work != t.work) o,
+  Saved add(SavedPlace p, [End? end]) {
+    final next = _with(places: [...places, p]);
+    return end == null ? next : next.choose(end, p.id);
+  }
+
+  Saved replace(SavedPlace p) => _with(places: [for (final o in places) o.id == p.id ? p : o]);
+  Saved remove(SavedPlace p) => _with(places: [for (final o in places) if (o.id != p.id) o]);
+
+  /// Iza khtar nafs l 3enwen li bel jiha l tenye, byetbeddalo.
+  Saved choose(End end, String id) => switch (end) {
+        End.from => id == toId ? swap(from: id) : _with(from: id),
+        End.to => id == fromId ? swap(to: id) : _with(to: id),
+      };
+
+  Saved swap({String? from, String? to}) =>
+      Saved(places: places, trips: trips, fromId: from ?? toId, toId: to ?? fromId, watched: watched)._with();
+  Saved show(Way w) => _with(from: w.from, to: w.to);
+  Saved watch(Way w, bool on) => _with(watched: [for (final o in watched) if (o != w) o, if (on) w]);
+  Saved withTrip(Trip t) => _with(trips: [
+        for (final o in trips) if (o.from != t.from || o.to != t.to) o,
         t,
       ]);
 
@@ -99,29 +124,53 @@ class Saved {
   Map<String, dynamic> toJson() => {
         'places': places,
         'trips': trips,
-        'home': homeId,
-        'work': workId,
+        'from': fromId,
+        'to': toId,
+        'watched': [for (final w in watched) [w.from, w.to]],
       };
 
-  factory Saved.fromJson(Map<String, dynamic> j) => Saved(
-        places: [for (final p in j['places'] as List) SavedPlace.fromJson(p as Map<String, dynamic>)],
-        trips: [for (final t in j['trips'] as List) Trip.fromJson(t as Map<String, dynamic>)],
-        homeId: j['home'] as String?,
-        workId: j['work'] as String?,
-      );
+  /// [alerts]: ken l tanbih sha8al abel ma ysir la kel tari2 la7ala.
+  factory Saved.fromJson(Map<String, dynamic> j, {bool alerts = false}) {
+    final places = [for (final p in j['places'] as List) p as Map<String, dynamic>];
+    var from = j['from'] as String?, to = j['to'] as String?;
+    var watched = [for (final w in j['watched'] as List? ?? const []) (from: (w as List)[0] as String, to: w[1] as String)];
+    if (!j.containsKey('watched')) {
+      List<String> ids(String kind) => [for (final p in places) if (p['kind'] == kind) p['id'] as String];
+      final homes = ids('home'), works = ids('work');
+      String? pick(Object? id, List<String> all) => all.contains(id) ? id as String : all.firstOrNull;
+      from = pick(j['home'], homes);
+      to = pick(j['work'], works);
+      if (alerts && from != null) watched = [for (final w in works) (from: from, to: w)];
+    }
+    return Saved(
+      places: [for (final p in places) SavedPlace.fromJson(p)],
+      trips: [for (final t in j['trips'] as List) Trip.fromJson(t as Map<String, dynamic>)],
+      fromId: from,
+      toId: to,
+      watched: watched,
+    )._with();
+  }
 
   /// Abel 0.15 ken fi bayt wa7ad w shoghol wa7ad bas: mnen2olon metel ma henne.
-  factory Saved.fromOldTrip(Trip t) => Saved(places: [
-        SavedPlace(id: 'home', kind: Kind.home, spot: t.home),
-        SavedPlace(id: 'work', kind: Kind.work, spot: t.work),
-      ], trips: [t]);
+  factory Saved.fromOldTrip(Trip t, {bool alerts = false}) => Saved(
+        places: [
+          SavedPlace(id: 'home', name: 'البيت', spot: t.from),
+          SavedPlace(id: 'work', name: 'العمل', spot: t.to),
+        ],
+        trips: [t],
+        fromId: 'home',
+        toId: 'work',
+        watched: [if (alerts) (from: 'home', to: 'work')],
+      );
 
   static Future<Saved> load() async {
     try {
-      final saved = (await SharedPreferences.getInstance()).getString(_key);
-      if (saved != null) return Saved.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+      final prefs = await SharedPreferences.getInstance();
+      final alerts = prefs.getBool('alerts_on') ?? false;
+      final saved = prefs.getString(_key);
+      if (saved != null) return Saved.fromJson(jsonDecode(saved) as Map<String, dynamic>, alerts: alerts);
       final old = await Trip.loadOld();
-      if (old != null) return Saved.fromOldTrip(old);
+      if (old != null) return Saved.fromOldTrip(old, alerts: alerts);
     } catch (_) {
       // Mnballesh men jdid.
     }
