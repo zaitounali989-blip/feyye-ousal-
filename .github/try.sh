@@ -26,6 +26,7 @@ for i in 1 2 3; do tap 'Wait"'; [ -s xy ] || break; sleep 8; done
 tap 'التالي'; tap 'ليس الآن'; tap 'اختر طريقك"'; sleep 25; s 0-list
 typed() { adb shell input tap 620 510; sleep 3; adb shell input text "$1"; sleep 7; s "$2"; tap "$3"; }
 typed Hamra 1-typed 'الحمراء'; sleep 3
+s 1-asks; adb emu geo fix 35.4955 33.8720; tap 'While using'; for i in 1 2 3 4; do adb emu geo fix 35.4955 33.8720; sleep 6; done; s 1-me-to-hamra
 tap 'من&#10;'; s 1-from-list; tap 'content-desc="خلدة'; sleep 25; s 1-trip
 adb shell input swipe 540 1500 540 1100 300; sleep 2; tap 'نبّهني'; s 2-permission
 tap 'Allow"'; sleep 3; s 3-on; sleep 25
