@@ -1,6 +1,8 @@
 /// L 7ake bel sawt, bel lebnene. Sawt l telephone fos7a, fa mnekteb l kelmet metel ma btenla2at.
 library;
 
+import 'drive.dart';
+
 const _of = {3: 'تلات', 4: 'أربع', 5: 'خمس', 6: 'ست', 7: 'سبع', 8: 'تمن', 9: 'تسع', 10: 'عشر'};
 
 String _some(int n, String one, String two, String many) => switch (n) {
@@ -62,3 +64,25 @@ String lebanese({
     ago,
   ].where((s) => s.isNotEmpty).join(' ');
 }
+
+/// L leffet, metel ma bi2oula li 7addak bel siyara. [meters] null: hala2.
+String lebaneseStep(Step s, int? meters) {
+  if (s.turn == Turn.arrive) return meters == null ? 'وصلت. الحمدلله عالسلامة' : 'صرت قريب. بعد ${_meters(meters)} بتوصل';
+  final on = s.street.isEmpty ? '' : ' عَ ${s.street}';
+  final what = switch (s.turn) {
+    Turn.right => 'لِفّ عاليمين$on',
+    Turn.left => 'لِفّ عالشمال$on',
+    Turn.slightRight => 'خِدّ يمينك$on',
+    Turn.slightLeft => 'خِدّ شمالك$on',
+    Turn.uturn => 'لِفّ وارجاع',
+    Turn.roundabout => s.exit == 0 ? 'فوت عالدوّار' : 'عالدوّار، خود المخرج ${_exit[s.exit] ?? s.exit}$on',
+    Turn.arrive => '',
+  };
+  return meters == null ? what : 'بعد ${_meters(meters)}، $what';
+}
+
+const _exit = {1: 'الأول', 2: 'التاني', 3: 'التالت', 4: 'الرابع', 5: 'الخامس'};
+
+String _meters(int m) => m < 1000
+    ? '$m متر'
+    : switch (m / 1000) { 1 => 'كيلومتر', 1.5 => 'كيلومتر ونص', 2 => 'كيلومترين', final k => '${k == k.roundToDouble() ? k.toInt() : k} كيلومتر' };

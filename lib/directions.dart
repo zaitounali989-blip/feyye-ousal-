@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'drive.dart';
 import 'models.dart';
 import 'net.dart';
 import 'trip.dart';
@@ -10,9 +11,10 @@ typedef Closure = ({double lat, double lng, RoadLines road});
 
 /// Tari2 wa7de men l ekhtiyarat.
 class RoadOption {
-  RoadOption(this.line, this.seconds, this.km);
+  RoadOption(this.line, this.seconds, this.km, [this.steps = const []]);
   final List<List<double>> line;
   final double seconds, km;
+  final List<Step> steps;
 
   bool sameAs(RoadOption o) =>
       line.length == o.line.length && (km - o.km).abs() < .01 && (seconds - o.seconds).abs() < 1;
@@ -145,7 +147,7 @@ class Directions {
           'locations': [at(from), at(to)],
           'costing': 'auto',
           'alternates': 2,
-          'directions_type': 'none',
+          'directions_type': 'maneuvers',
           if (avoid.isNotEmpty) 'exclude_locations': avoid.map(at).toList(),
         }),
       }),
@@ -163,14 +165,17 @@ class Directions {
       j['trip'] as Map,
       for (final a in j['alternates'] as List? ?? const []) (a as Map)['trip'] as Map,
     ];
-    return [
-      for (final t in trips)
-        RoadOption(
-          [for (final leg in t['legs'] as List) ...decodeShape((leg as Map)['shape'] as String)],
-          ((t['summary'] as Map)['time'] as num).toDouble(),
-          ((t['summary'] as Map)['length'] as num).toDouble(),
-        ),
-    ].where((o) => o.line.length > 1).toList();
+    RoadOption read(Map<dynamic, dynamic> t) {
+      final line = <List<double>>[];
+      final steps = <Step>[];
+      for (final leg in (t['legs'] as List).cast<Map<dynamic, dynamic>>()) {
+        steps.addAll(Step.parse(leg['maneuvers'] as List? ?? const [], line.length));
+        line.addAll(decodeShape(leg['shape'] as String));
+      }
+      return RoadOption(line, ((t['summary'] as Map)['time'] as num).toDouble(), ((t['summary'] as Map)['length'] as num).toDouble(), steps);
+    }
+
+    return [for (final t in trips) read(t)].where((o) => o.line.length > 1).toList();
   }
 
   /// Encoded polyline, 6 arkam ba3d l fasle.

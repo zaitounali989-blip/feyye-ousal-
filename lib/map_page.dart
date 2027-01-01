@@ -10,10 +10,13 @@ import 'package:geolocator/geolocator.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'alerts.dart';
 import 'api.dart';
 import 'directions.dart';
+import 'drive.dart';
+import 'drive_ui.dart';
 import 'from_to.dart';
 import 'history.dart';
 import 'map_style.dart';
@@ -90,6 +93,15 @@ class _MapPageState extends State<MapPage> {
   History? _history;
   final _tts = FlutterTts();
   bool _speaking = false;
+
+  /// Siwe2a: null iza ma bada2.
+  Drive? _drive;
+  Progress? _now;
+  StreamSubscription<Position>? _gps;
+  bool _follow = true, _mute = false, _rerouting = false;
+  int _lost = 0;
+  DateTime? _rerouted, _said;
+  Symbol? _meSymbol;
   MapLibreMapController? _map;
   bool _styleReady = false;
   Future<void> _drawing = Future.value();
@@ -260,24 +272,25 @@ class _MapPageState extends State<MapPage> {
     if (mounted) setState(() => _speaking = false);
   }
 
+  Future<String?> _voice() async {
+    final codes = switch (settings.lang) {
+      AppLang.ar => ['ar-LB', 'ar', 'ar-SA', 'ar-001', 'ar-EG', 'ar-XA'],
+      AppLang.en => ['en-US', 'en-GB'],
+      AppLang.fr => ['fr-FR', 'fr-CA'],
+    };
+    for (final c in codes) {
+      if (await _tts.isLanguageAvailable(c) == true) return c;
+    }
+    return null;
+  }
+
   /// By2oul l wad3 bel sawt: bel 3arabe lebnene (voice.dart), ghayr hek metel l lawha.
   Future<void> _speak() async {
     if (_speaking) {
       await _tts.stop();
       return _stoppedSpeaking();
     }
-    final codes = switch (settings.lang) {
-      AppLang.ar => ['ar-LB', 'ar', 'ar-SA', 'ar-001', 'ar-EG', 'ar-XA'],
-      AppLang.en => ['en-US', 'en-GB'],
-      AppLang.fr => ['fr-FR', 'fr-CA'],
-    };
-    String? code;
-    for (final c in codes) {
-      if (await _tts.isLanguageAvailable(c) == true) {
-        code = c;
-        break;
-      }
-    }
+    final code = await _voice();
     if (code == null) {
       return _say(tr('لا صوت عربي على هذا الهاتف. نزّله من إعدادات تحويل النص إلى كلام',
           'This phone has no English voice. Add one in the text-to-speech settings',
@@ -326,6 +339,8 @@ class _MapPageState extends State<MapPage> {
     _retry?.cancel();
     _historyRetry?.cancel();
     _tts.stop();
+    _gps?.cancel();
+    if (_drive != null) WakelockPlus.disable().catchError((_) {});
     _panel.dispose();
     super.dispose();
   }
@@ -357,6 +372,7 @@ class _MapPageState extends State<MapPage> {
     if (news != null) {
       _markSeen();
       _planTrips();
+      _checkAhead();
     }
     _retry?.cancel();
     if (_offline) _retry = Timer(const Duration(seconds: 20), _refresh);
@@ -700,6 +716,169 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
+  // ---- Drive ----
+
+  Future<void> _startDrive() async {
+    final dirs = _dirs;
+    if (dirs == null || _planning || _drive != null) return;
+    setState(() => _planning = true);
+    final me = await _startSpot();
+    if (!mounted) return;
+    setState(() => _planning = false);
+    if (me == null || _dirs != dirs) return;
+    // Li ken ma3rouf abel ma yballesh, mbayyan aslan bel lawha.
+    _warned.addAll([for (final b in _blocks(dirs.route)) b.name]);
+    _begin(dirs);
+    // B3id 3an l khat: mnballesh men wein ma houwe.
+    if (_drive!.update(me).off > 150) {
+      await _reroute(me);
+    } else {
+      _begin(dirs);
+      _moved(me, 0);
+    }
+    if (!mounted || _drive == null) return;
+    WakelockPlus.enable().catchError((Object e) => debugPrint('awake: $e'));
+    _gps = Geolocator.getPositionStream(
+            locationSettings: const LocationSettings(accuracy: LocationAccuracy.bestForNavigation, distanceFilter: 4))
+        .listen((p) {
+      if (p.accuracy > 80) return;
+      _moved((lat: p.latitude, lng: p.longitude), p.speed.isFinite ? max(0, p.speed) : 0);
+    }, onError: (Object e) {
+      debugPrint('drive: $e');
+      if (mounted) _say(tr('ضاع موقعك. تأكد أن الموقع شغّال', 'Lost your location. Check that it is on', 'Position perdue. Vérifiez la localisation'));
+    });
+  }
+
+  void _begin(Directions dirs) {
+    final o = dirs.options[dirs.chosen];
+    setState(() {
+      _dirs = dirs;
+      _drive = Drive(o.line, o.steps, seconds: o.seconds);
+      _now = null;
+      _follow = true;
+      _lost = 0;
+    });
+    _draw();
+  }
+
+  void _moved(Spot me, double speed) {
+    final drive = _drive;
+    if (!mounted || drive == null) return;
+    final now = drive.update(me, speed: speed);
+    _lost = now.off > 50 ? _lost + 1 : 0;
+    _meAt = DateTime.now();
+    setState(() {
+      _me = now.off > 50 ? me : now.at;
+      _now = now;
+    });
+    _moveMe();
+    if (now.say case final text?) _tell2(text);
+    if (now.arrived) {
+      _endDrive(arrived: true);
+    } else if (_lost >= 3) {
+      _reroute(me);
+    }
+  }
+
+  void _moveMe() {
+    final me = _me, now = _now, map = _map, symbol = _meSymbol;
+    if (me == null || map == null) return;
+    if (symbol != null) {
+      _drawing = _drawing.then((_) async {
+        if (_meSymbol == symbol) await map.updateSymbol(symbol, SymbolOptions(geometry: LatLng(me.lat, me.lng)));
+      }).catchError((Object e) => debugPrint('me: $e'));
+    }
+    if (!_follow || now == null) return;
+    // L siyara ta7et shway, la ybayyen li eddemna.
+    final at = forward(me, now.bearing, 45);
+    map.animateCamera(
+        CameraUpdate.newCameraPosition(CameraPosition(target: LatLng(at.lat, at.lng), zoom: 17, bearing: now.bearing, tilt: 40)),
+        duration: const Duration(milliseconds: 900));
+  }
+
+  /// Sawt l tari2. Bala rase2el iza ma fi sawt: l kteebe mbayyne.
+  Future<void> _tell2(String text) async {
+    if (_mute) return;
+    try {
+      final code = await _voice();
+      if (code == null) {
+        if (_said == null && mounted) _say(tr('لا صوت عربي على هذا الهاتف. التعليمات مكتوبة فوق', 'No voice on this phone. Follow the text above', 'Pas de voix sur ce téléphone. Suivez le texte en haut'));
+        _said = DateTime.now();
+        return;
+      }
+      _said = DateTime.now();
+      if (isIPhone) {
+        await _tts.setIosAudioCategory(
+            IosTextToSpeechAudioCategory.playback, [IosTextToSpeechAudioCategoryOptions.duckOthers]);
+      }
+      await _tts.setLanguage(code);
+      await _tts.speak(text);
+    } catch (e) {
+      debugPrint('voice: $e');
+    }
+  }
+
+  /// Ghalat bel tari2, aw n2ata3 eddemo: mn7sob men jdid men wein ma houwe.
+  Future<void> _reroute(Spot me, {String? closed}) async {
+    final last = _rerouted, dirs = _dirs;
+    if (_rerouting || dirs == null || (last != null && DateTime.now().difference(last).inSeconds < 12)) return;
+    _rerouted = DateTime.now();
+    setState(() => _rerouting = true);
+    final turn = _going;
+    try {
+      final next = await Directions.plan(me, dirs.to, dirs.name, _closures);
+      if (!mounted || _drive == null || turn != _going) return;
+      final still = closed != null && _blocks(next.route).any((b) => b.hit == Hit.onRoute);
+      _begin(next);
+      _rerouted = DateTime.now();
+      if (closed != null) {
+        _tell2(still
+            ? tr('انتبه، الطريق مقطوعة قدّامك عند $closed، وما لقينا طريق غيرها', 'Careful, the road ahead is closed at $closed, and we found no other way', 'Attention, la route est coupée à $closed, et nous ne trouvons pas d’autre trajet')
+            : tr('انقطعت الطريق قدّامك عند $closed. غيّرتلك الطريق', 'The road ahead closed at $closed. Here is another way', 'Route coupée devant vous à $closed. Voici un autre trajet'));
+      }
+      _moved(_me ?? me, 0);
+    } catch (e) {
+      debugPrint('reroute: $e');
+    } finally {
+      if (mounted) setState(() => _rerouting = false);
+    }
+  }
+
+  final _warned = <String>{};
+
+  /// Kel ma yousal khabar: fi shi n2ata3 eddemna?
+  void _checkAhead() {
+    final drive = _drive, me = _me;
+    if (drive == null || me == null) return;
+    final b = _blocks(drive.ahead).where((b) => b.hit == Hit.onRoute).firstOrNull;
+    if (b == null || !_warned.add(b.name)) return;
+    _rerouted = null;
+    _reroute(me, closed: b.name);
+  }
+
+  void _endDrive({bool arrived = false}) {
+    _gps?.cancel();
+    _gps = null;
+    if (!arrived) _tts.stop();
+    WakelockPlus.disable().catchError((Object e) => debugPrint('awake: $e'));
+    final map = _map, me = _me;
+    setState(() {
+      _drive = null;
+      _now = null;
+      _rerouting = false;
+    });
+    _warned.clear();
+    if (map != null && me != null) {
+      map.animateCamera(CameraUpdate.newCameraPosition(CameraPosition(target: LatLng(me.lat, me.lng), zoom: 15.5)));
+    }
+    if (arrived) {
+      _say(tr('وصلت', 'You have arrived', 'Vous êtes arrivé'));
+      _clear();
+    } else {
+      _draw();
+    }
+  }
+
   void _option(int i) {
     final dirs = _dirs!.choose(i);
     HapticFeedback.selectionClick();
@@ -760,6 +939,7 @@ class _MapPageState extends State<MapPage> {
     await map.addImage('to', await _image(null, ratio, icon: Icons.flag));
     await map.addImage('from', await _image(null, ratio, icon: Icons.directions_car));
     await map.addImage('me', await _dot(ratio));
+    await map.addImage('car', await _arrow(ratio));
     await map.setSymbolIconAllowOverlap(true);
     // L mawke3 momken yousal abel ma tejhaz l map.
     if (!_picking && _dirs == null) await map.moveCamera(CameraUpdate.newCameraPosition(_camera));
@@ -801,6 +981,26 @@ class _MapPageState extends State<MapPage> {
     } catch (e) {
       debugPrint('shops: $e');
     }
+  }
+
+  static Future<Uint8List> _arrow(double ratio) async {
+    const size = 52.0, c = Offset(size / 2, size / 2);
+    final recorder = ui.PictureRecorder();
+    final shape = Path()
+      ..moveTo(26, 10)
+      ..lineTo(38, 38)
+      ..lineTo(26, 32)
+      ..lineTo(14, 38)
+      ..close();
+    Canvas(recorder)
+      ..scale(ratio)
+      ..drawCircle(c, 25, Paint()..color = Colors.black26)
+      ..drawCircle(c, 23, Paint()..color = Colors.white)
+      ..drawPath(shape, Paint()..color = Sign.blue);
+    final px = (size * ratio).ceil();
+    final image = await recorder.endRecording().toImage(px, px);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
   }
 
   static Future<Uint8List> _dot(double ratio) async {
@@ -912,15 +1112,18 @@ class _MapPageState extends State<MapPage> {
         data.add({'kind': icon});
       }
     }
-    if (_me case final me?) {
-      symbols.add(SymbolOptions(geometry: LatLng(me.lat, me.lng), iconImage: 'me', iconSize: iconSize));
+    final me = _me;
+    if (me != null) {
+      symbols.add(SymbolOptions(geometry: LatLng(me.lat, me.lng), iconImage: _drive == null ? 'me' : 'car', iconSize: iconSize));
       data.add({'kind': 'me'});
     }
+    _meSymbol = null;
     await map.clearLines();
     await map.clearSymbols();
     if (path.isNotEmpty || casings.isNotEmpty) await map.addLines([...path, ...casings, ...lines]);
     if (symbols.isEmpty) return;
     final drawn = await map.addSymbols(symbols, data);
+    if (me != null) _meSymbol = drawn.last;
     _seenMarks = marks;
     // L 3aleme l jdide btekbar b na3oume.
     for (final f in const [.7, .95, 1.15, 1.06, 1.0]) {
@@ -1269,6 +1472,14 @@ class _MapPageState extends State<MapPage> {
             chosen: i == dirs.chosen,
             onTap: () => _option(i),
           ),
+      if (!(_to?.isHere ?? true))
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 2),
+          child: FilledButton.icon(
+              onPressed: _planning ? null : _startDrive,
+              icon: Icon(Icons.navigation),
+              label: Text(tr('ابدأ', 'Start', 'Démarrer'))),
+        ),
       if (Alerts.supported) _alertSwitch(dirs),
       Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -1478,7 +1689,9 @@ class _MapPageState extends State<MapPage> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: PointerInterceptor(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-                  FromToBar(
+                  if (_drive != null)
+                    TurnCard(now: _now, rerouting: _rerouting)
+                  else FromToBar(
                     from: _from,
                     to: _to,
                     open: _opened,
@@ -1507,14 +1720,26 @@ class _MapPageState extends State<MapPage> {
                 ])),
               ),
             );
-    final panel = PointerInterceptor(child: MapPickPanel(end: _opened ?? End.to, onCancel: () => setState(() => _picking = false), onPlace: _placeSpot));
+    final drive = _drive;
+    final left = _now?.left ?? drive?.length ?? 0;
+    final panel = PointerInterceptor(child: drive != null ? DrivePanel(
+        seconds: drive.secondsLeft(left),
+        meters: left,
+        mute: _mute,
+        onMute: () {
+          if (!_mute) _tts.stop();
+          setState(() => _mute = !_mute);
+        },
+        onEnd: _endDrive) : MapPickPanel(end: _opened ?? End.to, onCancel: () => setState(() => _picking = false), onPlace: _placeSpot));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
       child: PopScope(
-        canPop: _opened == null && _to == null,
+        canPop: _opened == null && _to == null && _drive == null,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          if (_picking) {
+          if (_drive != null) {
+            _endDrive();
+          } else if (_picking) {
             setState(() => _picking = false);
           } else if (_opened != null) {
             _closeList();
@@ -1527,7 +1752,12 @@ class _MapPageState extends State<MapPage> {
           resizeToAvoidBottomInset: false,
           body: Stack(children: [
             if (style != null)
-              Positioned(left: 0, top: 0, bottom: 0, right: mapRight, child: MapLibreMap(
+              Positioned(left: 0, top: 0, bottom: 0, right: mapRight, child: Listener(
+                // 7arrak l map b ido: mnwa22ef l la7a2 la yekbos zerr l mawke3.
+                onPointerMove: (e) {
+                  if (_drive != null && _follow && e.delta.distance > 2) setState(() => _follow = false);
+                },
+                child: MapLibreMap(
                 key: ValueKey(_styleKey),
                 styleString: style,
                 initialCameraPosition: _camera,
@@ -1550,7 +1780,7 @@ class _MapPageState extends State<MapPage> {
                     _closeList();
                   }
                 },
-              )),
+              ))),
             if (_picking)
               Positioned(left: 0, top: 0, bottom: 0, right: mapRight, child: IgnorePointer(
                 child: Center(
@@ -1584,7 +1814,7 @@ class _MapPageState extends State<MapPage> {
                     top,
                     SizedBox(height: 8),
                     Expanded(
-                        child: _picking
+                        child: _picking || _drive != null
                             ? SingleChildScrollView(child: panel)
                             : _list(null)),
                   ]),
@@ -1596,23 +1826,28 @@ class _MapPageState extends State<MapPage> {
               Positioned(
                 // Shmel dayman: zerr ma3loumet l map 3al yamin.
                 left: 12,
-                bottom: wide ? 48 : height * (_picking ? (kIsWeb ? .3 : .25) : kIsWeb ? _peek + .06 : _peek + .02),
+                bottom: wide ? 48 : height * (_picking || _drive != null ? (kIsWeb ? .3 : .25) : kIsWeb ? _peek + .06 : _peek + .02),
                 child: PointerInterceptor(child: SizedBox.square(dimension: 50, child: FloatingActionButton(
                   shape: const CircleBorder(),
                   tooltip: tr('موقعي', 'My location', 'Ma position'),
                   backgroundColor: Sign.surface,
                   foregroundColor: Sign.accent,
-                  onPressed: _locate,
+                  onPressed: _drive == null
+                      ? _locate
+                      : () {
+                          setState(() => _follow = true);
+                          _moveMe();
+                        },
                   child: _locating
                       ? SizedBox.square(
                           dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
-                      : Icon(Icons.my_location),
+                      : Icon(_drive != null && !_follow ? Icons.navigation : Icons.my_location),
                 ))),
               ),
             if (wide || (_opened != null && !_picking))
               // Bala hayda, l Stack byesghar la sefer.
               SizedBox.expand()
-            else if (_picking)
+            else if (_picking || _drive != null)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: SlideUp(child: panel),
