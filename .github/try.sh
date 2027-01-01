@@ -48,12 +48,16 @@ adb shell cmd statusbar expand-notifications; sleep 3; s 4-notification
 adb shell date $(date -u -d '+33 min' +%m%d%H%M%Y.%S); run_; sleep 25
 echo "notifications: $(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P")"
 adb emu geo fix 35.4955 33.8720; tap 'قطع على طريقك'; sleep 12; s 5-asks; adb emu geo fix 35.4955 33.8720; tap 'While using'; adb emu geo fix 35.4955 33.8720; sleep 20; s 5-opened
-adb shell am force-stop $P; start; sleep 5; adb emu geo fix 35.4955 33.8720; sleep 25
-# Siwe2a: men mawke3e la Hamra, l GPS bi yemshe 3al tari2, w ba3da byetla3 barrat l khat.
-adb emu geo fix 35.4955 33.8720; sleep 8
-tap 'إلى&#10;'; tap 'content-desc="الحمراء'; sleep 25; s l-route; tap 'ابدأ'; sleep 6; s m-start
-python3 .github/drive.py
-s r-after; tap 'إنهاء'; sleep 4; s s-ended
+# Ba3d l fat7: l tari2 li mnnabbeh 3anna mbayyne, w kabse 3laya btefta7a.
+adb shell am force-stop $P; start; sleep 5; adb emu geo fix 35.4955 33.8720; sleep 25; s a-reopened
+tap 'من خلدة إلى'; sleep 25; s b-watched-open; adb shell input keyevent BACK; sleep 4; s c-cleared
+# Men mawke3e la 3enwen men l la2i7a, 3aks, w no2ta 3al map.
+tap 'إلى&#10;'; s d-list; tap 'الدورة'; sleep 25; s e-from-me
+tap 'اعكس الطريق'; sleep 25; s f-swapped
+tap 'من&#10;'; tap 'اختر من الخريطة'; sleep 3; s g-map-pick; tap 'من هنا'; sleep 25; s h-map-picked
+adb shell input keyevent BACK; sleep 3
+tap 'إلى&#10;'; typed iisesolutions i-company 'ISE\|iis\|IIS'; sleep 25; s j-company-route
+tap 'إلى&#10;'; s k-recents
 cat server.txt | grep closures
 adb logcat -d | grep -E "flutter|FATAL|WM-|Workmanager" | tail -60 > shots/log.txt
 exit 0

@@ -7,8 +7,6 @@ import 'dart:io';
 
 import 'package:feyye_ousal/alerts.dart';
 import 'package:feyye_ousal/directions.dart';
-import 'package:feyye_ousal/drive.dart' hide Step;
-import 'package:feyye_ousal/drive.dart' as d show Step;
 import 'package:feyye_ousal/intro.dart';
 import 'package:feyye_ousal/net.dart';
 import 'package:feyye_ousal/update.dart';
@@ -361,68 +359,6 @@ void main() {
       expect(duration(o.first.seconds), '16 د');
       expect(duration(4800), '1 س 20 د');
     });
-  });
-
-  group('driving', () {
-    // Dghre la foo2 ~1100 m, yamin ~1000 m, w ba3da shmel ~550 m.
-    final line = [[33.80, 35.50], [33.81, 35.50], [33.81, 35.511], [33.815, 35.511]];
-    final steps = d.Step.parse([
-      {'type': 1, 'begin_shape_index': 0},
-      {'type': 10, 'begin_shape_index': 1, 'street_names': ['M51', 'شارع الجيش']},
-      {'type': 8, 'begin_shape_index': 1},
-      {'type': 15, 'begin_shape_index': 2, 'street_names': ['شارع 76']},
-      {'type': 4, 'begin_shape_index': 3},
-    ], 0);
-    List<String> drive(Drive x, List<Spot> path) => [for (final p in path) ?x.update(p, speed: 12).say];
-    List<Spot> along(List<List<double>> l) => [for (final p in densify(l, 12)) (lat: p[0], lng: p[1])];
-
-    test('reads turns, skips what changes nothing, no road numbers', () {
-      expect(steps.map((s) => s.turn), [Turn.right, Turn.left, Turn.arrive]);
-      expect(steps.map((s) => s.street), ['شارع الجيش', '', '']);
-      expect(steps.first.text, 'انعطف يميناً إلى شارع الجيش');
-    });
-    test('each turn is said early, then at the turn, once', () {
-      expect(drive(Drive(line, steps), along(line)), [
-        'بعد 250 متر، لِفّ عاليمين عَ شارع الجيش',
-        'لِفّ عاليمين عَ شارع الجيش',
-        'بعد 250 متر، لِفّ عالشمال',
-        'لِفّ عالشمال',
-        'صرت قريب. بعد 250 متر بتوصل',
-        'وصلت. الحمدلله عالسلامة',
-      ]);
-    });
-    test('progress, bearing and off the route', () {
-      final x = Drive(line, steps, seconds: 300);
-      final start = x.update((lat: 33.80, lng: 35.5001));
-      expect(start.off, lessThan(12));
-      expect(start.toNext, closeTo(1112, 5));
-      expect(start.bearing, closeTo(0, 1));
-      for (final p in along(line.sublist(0, 2))) {
-        x.update(p, speed: 12);
-      }
-      final after = x.update((lat: 33.81, lng: 35.505), speed: 12);
-      expect(after.bearing, closeTo(90, 1));
-      expect(after.next!.turn, Turn.left);
-      expect(x.secondsLeft(after.left), lessThan(200));
-      expect(x.ahead.length, 3);
-      expect(x.update((lat: 33.805, lng: 35.506)).off, greaterThan(400));
-      expect(after.arrived, isFalse);
-    });
-    test('two turns close together are said together', () {
-      final l = [[33.80, 35.50], [33.81, 35.50], [33.81, 35.5003], [33.815, 35.5003]];
-      final said = drive(Drive(l, [const d.Step(Turn.right, 1), const d.Step(Turn.left, 2)]), along(l));
-      expect(said[1], 'لِفّ عاليمين، وبعدا لِفّ عالشمال');
-      expect(said.where((t) => t.contains('الشمال')).length, 1);
-    });
-    test('a road that comes back beside itself does not jump ahead', () {
-      final l = [[33.80, 35.50], [33.82, 35.50], [33.82, 35.5002], [33.80, 35.5002]];
-      final x = Drive(l, const []);
-      for (final p in along(l.sublist(0, 2)).take(40)) {
-        x.update(p, speed: 12);
-      }
-      expect(x.done, lessThan(600));
-    });
-    test('roundabouts', () => expect(lebaneseStep(const d.Step(Turn.roundabout, 0, exit: 2), 1500), 'بعد كيلومتر ونص، عالدوّار، خود المخرج التاني'));
   });
 
   test('new version: only a newer build that was not skipped', () {
