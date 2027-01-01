@@ -15,7 +15,7 @@ import 'package:feyye_ousal/map_style.dart';
 import 'package:feyye_ousal/models.dart';
 import 'package:feyye_ousal/search.dart';
 import 'package:feyye_ousal/places.dart';
-import 'package:feyye_ousal/places_page.dart';
+import 'package:feyye_ousal/from_to.dart';
 import 'package:feyye_ousal/settings.dart';
 import 'package:feyye_ousal/shops.dart';
 import 'package:feyye_ousal/trip.dart';
@@ -166,95 +166,83 @@ void main() {
   });
 
   group('addresses', () {
-    SavedPlace p(String id, double lat, String name) => SavedPlace(id: id, name: name, spot: (lat: lat, lng: 35.5));
-    Trip t(SavedPlace a, SavedPlace b) => Trip(from: a.spot, to: b.spot, routes: [
+    Address p(String id, double lat, String name) => Address(id: id, name: name, spot: (lat: lat, lng: 35.5));
+    Trip t(Address a, Address b) => Trip(from: a.spot, to: b.spot, routes: [
           [[a.spot.lat, 35.5], [b.spot.lat, 35.5]],
         ]);
-    final home = p('h', 33.80, 'البيت'), work = p('w', 33.90, 'العمل'), uni = p('u', 33.95, 'الجامعة');
-    final full = const Saved().add(home, End.from).add(work, End.to).add(uni);
+    final a = p('a', 33.80, 'خلدة'), b = p('b', 33.90, 'الحمرا'), c = p('c', 33.95, 'الدورة');
+    Saved used(List<Address> all) => all.fold(const Saved(), (s, x) => s.use(x).$1);
 
-    test('any address can be from or to', () {
-      expect(full.way, (from: 'h', to: 'w'));
-      final s = full.choose(End.from, 'w').choose(End.to, 'u');
-      expect(s.way, (from: 'w', to: 'u'));
-      expect(s.missing, [(work.spot, uni.spot)]);
-      expect(full.choose(End.from, 'w').way, (from: 'w', to: 'h'), reason: 'the same address swaps the two');
-      expect(full.swap().way, (from: 'w', to: 'h'));
+    test('last used comes first and is never listed twice', () {
+      final s = used([a, b, c, a]);
+      expect(s.places.map((x) => x.id), ['a', 'c', 'b']);
+      final (again, same) = s.use(Address(id: 'new', name: 'الحمرا', spot: (lat: 33.9001, lng: 35.5)));
+      expect(same.id, 'b');
+      expect(again.places.map((x) => x.id), ['b', 'a', 'c']);
     });
-    test('each route has its own alert', () {
-      final s = full.withTrip(t(home, work)).watch((from: 'h', to: 'w'), true).choose(End.to, 'u').withTrip(t(home, uni));
-      expect(s.isWatched, isFalse);
-      expect(s.daily.map((x) => x.to), [work.spot]);
-      expect(s.watch(s.way!, true).daily.length, 2);
-      expect(s.watch((from: 'h', to: 'w'), false).daily, isEmpty);
-    });
-    test('deleting or moving an address drops its routes only', () {
-      final s = full.withTrip(t(home, work)).watch((from: 'h', to: 'w'), true).watch((from: 'h', to: 'u'), true).withTrip(t(home, uni));
-      expect(s.remove(uni).trips.length, 1);
-      expect(s.remove(uni).watched.length, 1);
-      expect(s.remove(home).way, isNull);
-      expect(s.remove(home).watched, isEmpty);
-      expect(s.replace(uni.edit(spot: (lat: 33.7, lng: 35.5))).missing.length, 1);
-      expect(s.trips.length, 2);
-    });
-    test('old routes do not pile up', () {
-      var s = full;
-      for (var i = 0; i < 15; i++) {
-        final x = p('x$i', 34 + i / 100, 'x$i');
-        s = s.add(x, End.to).withTrip(t(home, x));
+    test('the list stays short, but a watched route keeps its addresses', () {
+      var s = used([a, b]).watch((from: 'a', to: 'b'), true, t(a, b));
+      for (var i = 0; i < 30; i++) {
+        s = s.use(p('x$i', 34 + i / 100, 'x$i')).$1;
       }
-      expect(s.trips.length, lessThan(9));
-      expect(s.trip, isNotNull);
+      expect(s.places.length, Saved.most + 2);
+      expect(s.daily.length, 1);
+      expect(s.inUse(a), isTrue);
+      expect(s.watch((from: 'a', to: 'b'), false).trips, isEmpty);
     });
-    test('homes and workplaces from the last version are kept, with their alerts', () {
+    test('deleting an address drops its route', () {
+      final s = used([a, b, c]).watch((from: 'a', to: 'b'), true, t(a, b));
+      expect(s.remove(c).daily.length, 1);
+      expect(s.remove(a).watched, isEmpty);
+    });
+    test('old home and work become plain addresses, alerts kept', () {
       final old = jsonDecode(jsonEncode({
         'places': [
           {'id': 'h', 'kind': 'home', 'name': '', 'lat': 33.8, 'lng': 35.5},
           {'id': 'v', 'kind': 'home', 'name': 'الضيعة', 'lat': 34.2, 'lng': 35.5},
-          {'id': 'a', 'kind': 'work', 'name': '', 'lat': 33.9, 'lng': 35.5},
-          {'id': 'b', 'kind': 'work', 'name': 'الحمرا', 'lat': 33.95, 'lng': 35.5},
+          {'id': 'w', 'kind': 'work', 'name': '', 'lat': 33.9, 'lng': 35.5},
         ],
-        'trips': [t(home, work), t(home, uni)],
+        'trips': [t(a, b)],
         'home': null,
-        'work': 'b',
+        'work': 'w',
       })) as Map<String, dynamic>;
       final s = Saved.fromJson(old, alerts: true);
-      expect(s.places.map((x) => x.label), ['البيت', 'الضيعة', 'العمل', 'الحمرا']);
-      expect(s.way, (from: 'h', to: 'b'));
-      expect(s.daily.length, 2);
+      expect(s.daily.length, 1);
       expect(s.missing, isEmpty);
       expect(Saved.fromJson(old).watched, isEmpty);
+      final shops = [Shop('ABC', '', 'x', 'shop', (lat: 33.8005, lng: 35.5), 1), Shop('Far', '', 'x', 'shop', (lat: 33.91, lng: 35.5), 1)];
+      expect(s.named(shops).places.map((x) => x.label), ['قرب ABC', 'الضيعة', 'نقطة على الخريطة']);
       final again = Saved.fromJson(jsonDecode(jsonEncode(s)) as Map<String, dynamic>);
-      expect(again.way, s.way);
       expect(again.watched, s.watched);
-      expect(again.trip!.route.length, 2);
+      expect(again.daily.length, 1);
     });
-    test('the first version is kept too', () {
-      final s = Saved.fromOldTrip(t(home, work), alerts: true);
-      expect(s.places.map((x) => x.label), ['البيت', 'العمل']);
-      expect(s.trip, isNotNull);
+    test('the preview version and the very first one are read too', () {
+      final s = Saved.fromJson(jsonDecode(jsonEncode({
+        'places': [{'id': 'h', 'name': 'البيت', 'lat': 33.8, 'lng': 35.5}, {'id': 'd', 'name': 'الدورة', 'lat': 33.9, 'lng': 35.5}],
+        'trips': [t(a, b)], 'from': 'h', 'to': 'd', 'watched': [['h', 'd']],
+      })) as Map<String, dynamic>);
+      expect(s.places.map((x) => x.label), ['نقطة على الخريطة', 'الدورة']);
       expect(s.daily.length, 1);
+      expect(Saved.fromOldTrip(t(a, b), alerts: true).daily.length, 1);
     });
-    testWidgets('the dropdowns list every address, my location and a new one', (tester) async {
+    testWidgets('the bar and its drop-down list', (tester) async {
       final log = <String>[];
-      await tester.pumpWidget(MaterialApp(home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: WayPicker(
-          saved: full,
-          onChoose: (e, id) => log.add('${e.name} $id'),
-          onHere: () => log.add('here'),
-          onSwap: () => log.add('swap'),
-          onNew: (e) => log.add('new ${e.name}'))))));
-      Future<void> pick(End end, String text) async {
-        await tester.tap(find.byKey(ValueKey(end)));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(text).last);
-        await tester.pumpAndSettle();
-      }
-
-      await pick(End.to, 'الجامعة');
-      await pick(End.from, 'موقعي الآن');
-      await pick(End.from, 'عنوان جديد');
+      await tester.pumpWidget(MaterialApp(home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: Column(children: [
+        FromToBar(from: Address.here, to: null, open: End.to, busy: false, onOpen: (e) => log.add('open ${e.name}'), onSwap: () => log.add('swap'), onClear: null),
+        AddressList(end: End.to, saved: used([a]), near: () => null, onPick: (x) => log.add('pick ${x.label}'), onMap: () => log.add('map'), onRemove: (x) => log.add('remove ${x.label}')),
+      ])))));
+      expect(find.text('موقعي الآن'), findsNWidgets(2));
+      expect(find.text('اختر العنوان'), findsOneWidget);
+      expect(find.text('خلدة'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey(End.from)));
+      await tester.tap(find.text('اختر من الخريطة'));
+      await tester.tap(find.text('خلدة'));
+      await tester.tap(find.byTooltip('احذف خلدة'));
+      await tester.tap(find.text('الحمرا'));
       await tester.tap(find.byTooltip('اعكس الطريق'));
-      expect(log, ['to u', 'here', 'new from', 'swap']);
+      expect(log, ['open from', 'map', 'pick خلدة', 'remove خلدة', 'pick الحمرا', 'swap']);
+      expect(find.textContaining('البيت'), findsNothing);
+      expect(find.textContaining('العمل'), findsNothing);
     });
   });
 
@@ -394,7 +382,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ليس الآن'));
     await tester.pumpAndSettle();
-    expect(find.text('حدّد طريقك'), findsOneWidget);
+    expect(find.text('اختر طريقك'), findsOneWidget);
     await tester.tap(find.text('تخطّي'));
     expect(settings.introDone, isTrue);
   });

@@ -9,7 +9,7 @@ tap() {
   python3 - "$1" <<'E' > xy
 import re,sys
 for n in re.findall(r'<node [^>]*>',open('u.xml',encoding='utf8').read()):
-    if sys.argv[1] in n:
+    if re.search(sys.argv[1].replace('\\|','|'), n):
         a,b,c,d=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()); print((a+c)//2,(b+d)//2); break
 E
   echo "tap $1 -> $(cat xy)"; [ -s xy ] && adb shell input tap $(cat xy); sleep 3; }
@@ -23,10 +23,11 @@ adb install app-release.apk; adb logcat -c
 start; sleep 30
 # L telephone l wehme marrat bi 3alle2: "Pixel Launcher isn't responding".
 for i in 1 2 3; do tap 'Wait"'; [ -s xy ] || break; sleep 8; done
-tap 'التالي'; tap 'ليس الآن'; tap 'حدّد طريقك"'; sleep 25
-adb shell input tap 540 210; sleep 3; adb shell input text Khalde; sleep 6; adb shell input tap 540 340; sleep 6; tap 'احفظ هذا العنوان'; s 0-name; tap '"البيت"'
-adb shell input tap 540 210; sleep 3; adb shell input text Hamra; sleep 6; s 1-hamra; adb shell input tap 540 340; sleep 6; tap 'احفظ هذا العنوان'; tap '"العمل"'; sleep 14; s 1-trip
-adb shell input swipe 540 1700 540 900 300; sleep 3; tap 'نبّهني'; s 2-permission
+tap 'التالي'; tap 'ليس الآن'; tap 'اختر طريقك"'; sleep 25; s 0-list
+typed() { tap 'اكتب اسم'; adb shell input text "$1"; sleep 7; s "$2"; tap "$3"; }
+typed Hamra 1-typed 'الحمراء'; sleep 3
+tap 'من&#10;'; s 1-from-list; tap 'content-desc="خلدة'; sleep 25; s 1-trip
+adb shell input swipe 540 1500 540 1100 300; sleep 2; tap 'نبّهني'; s 2-permission
 tap 'Allow"'; sleep 3; s 3-on; sleep 25
 echo "jobs: $(dump_ | head -5)"; adb shell dumpsys jobscheduler $P | grep -E "JOB |Service:|namespace" | head -12
 adb shell input keyevent HOME; sleep 2; sleep 5; adb shell "kill -9 \$(pidof $P)"; sleep 4; echo "running: [$(adb shell pidof $P)]"
@@ -46,26 +47,16 @@ adb shell cmd statusbar expand-notifications; sleep 3; s 4-notification
 adb shell date $(date -u -d '+33 min' +%m%d%H%M%Y.%S); run_; sleep 25
 echo "notifications: $(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P")"
 adb emu geo fix 35.4955 33.8720; tap 'قطع على طريقك'; sleep 12; s 5-asks; adb emu geo fix 35.4955 33.8720; tap 'While using'; adb emu geo fix 35.4955 33.8720; sleep 20; s 5-opened
-# Zerr l bayt: byes2al 3an l mawke3, w ba3da l tari2.
-adb emu geo fix 35.4955 33.8720; tap '"البيت"'
-adb emu geo fix 35.4955 33.8720; sleep 25; s 7-home-route
-# L ma7allet w asma2 l shaweri3 3al Android.
-adb shell input keyevent BACK; sleep 3
-adb shell input tap 700 220; sleep 5; adb shell input tap 540 210; sleep 3; adb shell input text iisesolutions; sleep 7; s 8-company
-adb shell input tap 540 340; sleep 20; s 9-streets
-adb shell input swipe 300 700 900 900 400; sleep 10; s 9-streets-moved
-echo "push: $(adb logcat -d | grep -E 'flutter.*push' | cut -c30-200 | sort | uniq -c)"
-# Men/ila: 3enwen jdid, dropdown, 3aks, w tanbih la kel tari2.
+# Ba3d l fat7: l tari2 li mnnabbeh 3anna mbayyne, w kabse 3laya btefta7a.
 adb shell am force-stop $P; start; sleep 5; adb emu geo fix 35.4955 33.8720; sleep 25; s a-reopened
-adb shell input swipe 540 1700 540 900 300; sleep 3; s b-card
-menu() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null
-  python3 .github/swap-at.py "$1" > xy; echo "menu $1 -> $(cat xy)"; adb shell input tap $(cat xy); sleep 3; }
-menu to; s c-menu; tap 'عنوان جديد'; sleep 3
-adb shell input tap 540 210; sleep 3; adb shell input text Dora; sleep 7; adb shell input tap 540 340; sleep 7; tap 'احفظ هذا العنوان'; s d-name; tap 'احفظ"'; sleep 15; s e-three
-menu from; s f-from-menu; tap 'العمل'; sleep 12; s g-work-to-new; tap 'اعكس الطريق'; sleep 12; s h-swapped
-tap 'نبّهني'; sleep 2; tap 'عناويني'; s i-addresses; tap 'احذف البيت'; s j-deleted; tap 'تراجع'; s k-undone; adb shell input keyevent BACK; sleep 3
-tap 'الوقت والطرقات'; sleep 20; s l-directions
+tap 'من خلدة إلى'; sleep 25; s b-watched-open; adb shell input keyevent BACK; sleep 4; s c-cleared
+# Men mawke3e la 3enwen men l la2i7a, 3aks, w no2ta 3al map.
+tap 'إلى&#10;'; s d-list; tap 'الدورة'; sleep 25; s e-from-me
+tap 'اعكس الطريق'; sleep 25; s f-swapped
+tap 'من&#10;'; tap 'اختر من الخريطة'; sleep 3; s g-map-pick; tap 'من هنا'; sleep 25; s h-map-picked
+adb shell input keyevent BACK; sleep 3
+tap 'إلى&#10;'; typed iisesolutions i-company 'ISE\|iis\|IIS'; sleep 25; s j-company-route
+tap 'إلى&#10;'; s k-recents
 cat server.txt | grep closures
 adb logcat -d | grep -E "flutter|FATAL|WM-|Workmanager" | tail -60 > shots/log.txt
 exit 0

@@ -14,12 +14,12 @@ import 'package:url_launcher/url_launcher.dart';
 import 'alerts.dart';
 import 'api.dart';
 import 'directions.dart';
+import 'from_to.dart';
 import 'history.dart';
 import 'map_style.dart';
 import 'models.dart';
 import 'net.dart';
 import 'places.dart';
-import 'places_page.dart';
 import 'search.dart';
 import 'settings.dart';
 import 'shops.dart';
@@ -31,9 +31,6 @@ import 'widgets.dart';
 
 TextDirection _direction(String s) =>
     RegExp(r'[\u0600-\u06FF]').hasMatch(s) ? TextDirection.rtl : TextDirection.ltr;
-
-/// [spot]: 3enwen ma7fouz. [to]/[from]: directions la marra we7de.
-enum _Picking { none, spot, to, from }
 
 /// 2ate3 3a tari2 l shakhes aw 2arib menno.
 typedef _Block = ({Hit hit, String name, String when, Object item, VoidCallback open});
@@ -63,32 +60,29 @@ class _MapPageState extends State<MapPage> {
   bool _alerts = false;
   late final AppLifecycleListener _life;
   Set<String> _seenMarks = {};
-  _Picking _pick = _Picking.none;
-  bool get _picking => _pick != _Picking.none;
-  final _book = ValueNotifier(const Saved());
-  Saved get _saved => _book.value;
-  Trip? get _trip => _saved.trip;
+  Saved _saved = const Saved();
 
-  /// L matra7 li 3am nghayyer mawke3o. Null: 3am nzid wa7ad jdid.
-  SavedPlace? _moving;
-  Place? _spotFound;
+  /// "Men" w "ila" li fo2 l map.
+  Address? _from = Address.here, _to;
 
-  /// L 3enwen l jdid la ayya la2i7a? Null: bas mnzido.
-  End? _end;
+  /// L la2i7a l maftou7a, w iza 3am ykhtar b ido 3al map.
+  End? _open;
+  bool _picking = false;
+  int _going = 0;
   bool _planningTrips = false;
   final _noTrip = <(Spot, Spot)>{};
   DateTime? _left;
-  Spot? _me, _to;
+  Spot? _me;
+  DateTime? _meAt;
   Directions? _dirs;
-  Place? _found;
   final _panel = DraggableScrollableController();
 
   /// 7ajm l lawha bel awwal, men toul l shashe.
   static const _peek = .34;
   static const _warn = Color(0xFF9A5B00);
 
-  /// L tari2 li 3am nfarjiya: l directions awwal, w iza ma fi, l tari2 l mkhtara.
-  List<List<double>>? get _active => _dirs?.route ?? _trip?.route;
+  /// L tari2 li 3am nfarjiya.
+  List<List<double>>? get _active => _dirs?.route;
   bool _locating = false;
 
   String? _style;
@@ -113,15 +107,16 @@ class _MapPageState extends State<MapPage> {
     _loadHistory();
     Saved.load().then((s) {
       if (!mounted) return;
-      _book.value = s;
-      setState(() {});
-      // Abel ma yousal l GPS: "men", mesh nos beirut.
-      if (s.from case final h? when _me == null) _center(h.spot);
-      _draw();
+      setState(() => _saved = s);
       _markSeen();
       _planTrips();
+      if (s.places.any((p) => p.name.isEmpty)) {
+        loadShops().then((shops) {
+          if (mounted) _setSaved(_saved.named(shops));
+        });
+      }
     });
-    if (!settings.noLocation && !settings.startTrip) _openAtMe();
+    if (!settings.noLocation) _openAtMe();
     // Kabset l tanbih btefta7 l app: lezem yfarje l jdid deghre.
     _life = AppLifecycleListener(
         onHide: () => _left = DateTime.now(),
@@ -141,8 +136,7 @@ class _MapPageState extends State<MapPage> {
     Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
     if (settings.startTrip) {
       settings.startTrip = false;
-      _pick = _Picking.spot;
-      _end = End.from;
+      _open = End.to;
     }
     _showSaved();
     _refresh();
@@ -176,25 +170,46 @@ class _MapPageState extends State<MapPage> {
     Alerts.markSeen(trips, news).catchError((Object e) => debugPrint('alerts: $e'));
   }
 
-  /// L tanbih la kel tari2 la7ala. Bas ma yeb2a wala we7de, mnwa22ef kel shi.
-  Future<void> _setAlert(Way way, bool on) async {
+  Future<bool> _alertsOn() async {
+    if (_alerts) return true;
+    if (!await Alerts.turnOn()) {
+      if (mounted) _say(tr('اسمح بالإشعارات من إعدادات الهاتف', 'Allow notifications in your phone settings', 'Autorisez les notifications dans les réglages du téléphone'));
+      return false;
+    }
+    Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
+    return true;
+  }
+
+  /// Mnnabbeh 3an l tari2 l 3adiye (l asra3), mesh 3an l badile.
+  Future<void> _watch(Directions dirs) async {
     try {
-      final next = _saved.watch(way, on);
-      if (on && !_alerts) {
-        if (!await Alerts.turnOn()) {
-          if (mounted) _say(tr('اسمح بالإشعارات من إعدادات الهاتف', 'Allow notifications in your phone settings', 'Autorisez les notifications dans les réglages du téléphone'));
-          return;
-        }
-        Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
+      if (!await _alertsOn() || !mounted) return;
+      var from = _from!;
+      // "Mawke3e l an" byetghayyar: la ndall nnabbeh, mnthabbet l matra7.
+      if (from.isHere) {
+        from = Address(id: '${DateTime.now().microsecondsSinceEpoch}', name: nameNear(await loadShops(), dirs.from), spot: dirs.from);
       }
-      if (next.watched.isEmpty) await Alerts.turnOff();
       if (!mounted) return;
-      _alerts = next.watched.isNotEmpty;
-      _setSaved(_saved.watch(way, on));
+      final (a, start) = _saved.use(from);
+      final (b, end) = a.use(_to!);
+      final usual = dirs.options.reduce((a, b) => a.seconds <= b.seconds ? a : b);
+      _alerts = true;
+      _from = start;
+      _to = end;
+      _setSaved(b.watch((from: start.id, to: end.id), true, Trip(from: start.spot, to: end.spot, routes: [usual.line])));
     } catch (e) {
       debugPrint('alerts: $e');
       if (mounted) _say(tr('تعذّر تشغيل التنبيه', 'Could not turn on alerts', "Impossible d'activer les alertes"));
     }
+  }
+
+  Future<void> _unwatch(Way way) async {
+    final next = _saved.watch(way, false);
+    if (next.watched.isEmpty) {
+      _alerts = false;
+      Alerts.turnOff().catchError((Object e) => debugPrint('alerts: $e'));
+    }
+    _setSaved(next);
   }
 
   Future<void> _checkUpdate() async {
@@ -313,7 +328,6 @@ class _MapPageState extends State<MapPage> {
     _historyRetry?.cancel();
     _tts.stop();
     _panel.dispose();
-    _book.dispose();
     super.dispose();
   }
 
@@ -388,7 +402,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _center(Spot at) {
-    if (_picking || _dirs != null) return;
+    if (_picking || _to != null) return;
     // L shakhes 7arrak l map b ido: ma mnerja3 mnshida.
     final now = _map?.cameraPosition;
     if (now != null &&
@@ -416,6 +430,7 @@ class _MapPageState extends State<MapPage> {
       // Iza l mawke3 matfe, Android byes2al deghre "sha8lo?".
       _gotMe(await Geolocator.getCurrentPosition(
           locationSettings: LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 40))));
+      _meAt = DateTime.now();
     } catch (e) {
       debugPrint('open at me: $e');
     }
@@ -434,8 +449,10 @@ class _MapPageState extends State<MapPage> {
     return null;
   }
 
-  Future<Spot?> _position() async {
-    if (_locating) return null;
+  Future<Spot?>? _finding;
+  Future<Spot?> _position() => _finding ??= _find().whenComplete(() => _finding = null);
+
+  Future<Spot?> _find() async {
     setState(() => _locating = true);
     try {
       // 3al Android, getCurrentPosition bi farje "sha8el l mawke3?" la7alo.
@@ -453,9 +470,10 @@ class _MapPageState extends State<MapPage> {
       if (!mounted) return null;
       final me = (lat: at.latitude, lng: at.longitude);
       setState(() => _me = me);
+      _meAt = DateTime.now();
       _draw();
       // L tashwish 3al GPS bi Lebnen momken y7ott l shakhes b matra7 tene.
-      if (at.accuracy > 150) _say(tr('الموقع تقريبي. حرّك الخريطة إذا لزم', 'This location is approximate. Move the map if needed', 'Position approximative. Déplacez la carte si besoin'));
+      if (at.accuracy > 150) _say(tr('موقعك تقريبي الآن', 'Your location is approximate right now', 'Votre position est approximative'));
       return me;
     } on LocationServiceDisabledException {
       if (!mounted) return null;
@@ -478,81 +496,106 @@ class _MapPageState extends State<MapPage> {
   // ---- Trip ----
 
   void _setSaved(Saved s) {
-    _book.value = s;
-    if (mounted) setState(() {});
+    if (mounted) setState(() => _saved = s);
     s.save().catchError((Object e) => debugPrint('save: $e'));
     _draw();
     _markSeen();
   }
 
-  /// Bi zid 3enwen (w byen7at b [end]), aw bi ghayyer mawke3 [moving].
-  void _pickSpot({End? end, SavedPlace? moving}) {
+  /// Kabse 3a "men" aw "ila": btefta7 aw bet sakker la2i7ta.
+  void _toggle(End end) {
+    HapticFeedback.selectionClick();
     setState(() {
-      _moving = moving;
-      _spotFound = null;
-      _end = end;
-      _pick = _Picking.spot;
+      _open = _open == end && !_picking ? null : end;
+      _picking = false;
     });
-    final at = moving?.spot;
-    at == null
-        ? _zoomForPicking()
-        : _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(at.lat, at.lng), 16));
   }
 
-  void _stopPicking() => setState(() {
-        _pick = _Picking.none;
-        _moving = null;
-        _end = null;
-      });
+  void _closeList() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _open = null;
+      _picking = false;
+    });
+  }
 
-  Future<void> _spotHere() async {
-    final me = await _startSpot();
-    if (me != null && _picking) {
-      await _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(me.lat, me.lng), 17));
-    }
+  void _pickOnMap() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _picking = true);
+    _zoomForPicking();
   }
 
   Future<void> _placeSpot() async {
     final at = _map?.cameraPosition?.target;
     if (at == null) return _say(tr('انتظر حتى تظهر الخريطة', 'Wait for the map to appear', "Attendez l'affichage de la carte"));
     final spot = (lat: at.latitude, lng: at.longitude);
-    final moving = _moving, end = _end;
-    final SavedPlace place;
-    if (moving != null) {
-      place = moving.edit(spot: spot);
-      _setSaved(_saved.replace(place));
-    } else {
-      final found = _spotFound;
-      final near = found != null &&
-          metersBetween(found.spot.lat, found.spot.lng, spot.lat, spot.lng) < 300;
-      final answer = await showModalBottomSheet<Object>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        backgroundColor: Sign.surface,
-        builder: (_) => PointerInterceptor(
-            child: NameForm(
-                title: tr('ماذا نسمّي هذا العنوان؟', 'What should we call this address?', 'Quel nom donner à cette adresse ?'),
-                name: near ? found.name.characters.take(30).toString() : tr('عنوان ${_saved.places.length + 1}', 'Address ${_saved.places.length + 1}', 'Adresse ${_saved.places.length + 1}'),
-                ideas: [
-                  for (final n in [homeName, workName, tr('الجامعة', 'University', 'Université')])
-                    if (!_saved.places.any((p) => p.label == n)) n,
-                ])),
-      );
-      if (answer is! String || !mounted) return;
-      place = SavedPlace(id: '${DateTime.now().microsecondsSinceEpoch}', name: answer, spot: spot);
-      _setSaved(_saved.add(place, end));
-    }
+    final name = nameNear(await loadShops(), spot);
+    if (!mounted || !_picking) return;
+    _choose(Address(id: '${DateTime.now().microsecondsSinceEpoch}', name: name, spot: spot));
+  }
+
+  /// Khtar 3enwen: byen7at deghre, w iza sar fi "men" w "ila", l tari2 btotla3 la7ala.
+  void _choose(Address p) {
+    final end = _open;
+    if (end == null) return;
     HapticFeedback.lightImpact();
-    _say(tr('حُفظ «${place.label}»', '“${place.label}” saved', '« ${place.label} » enregistré'));
-    // Awwal marra: ba3d "men" mnkammel deghre 3a "ila".
-    if (moving == null && end == End.from && _saved.places.length == 1) return _pickSpot(end: End.to);
-    _stopPicking();
-    await _planTrips();
-    final trip = _trip;
-    if (mounted && !_picking && _dirs == null && trip != null && (trip.from == spot || trip.to == spot)) {
-      _showRoute(trip);
+    var picked = p;
+    if (!p.isHere) {
+      final (next, same) = _saved.use(p);
+      picked = same;
+      _setSaved(next);
     }
+    final was = end == End.from ? _from : _to, other = end == End.from ? _to : _from;
+    setState(() {
+      // Nafs l 3enwen bel jihten: mnbaddelon.
+      final swapped = other?.id == picked.id ? was : other;
+      _from = end == End.from ? picked : swapped;
+      _to = end == End.to ? picked : swapped;
+    });
+    _closeList();
+    _go();
+  }
+
+  void _swap() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      (_from, _to) = (_to, _from);
+      _open = null;
+    });
+    _go();
+  }
+
+  void _show(Way way) {
+    setState(() {
+      _from = _saved.find(way.from);
+      _to = _saved.find(way.to);
+    });
+    _go();
+  }
+
+  void _clear() {
+    _going++;
+    setState(() {
+      _from = Address.here;
+      _to = null;
+      _dirs = null;
+      _planning = false;
+    });
+    _closeList();
+    _draw();
+  }
+
+  void _forget(Address p) {
+    final before = _saved;
+    _setSaved(before.remove(p));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        persist: false,
+        duration: const Duration(seconds: 6),
+        content: Text(tr('حُذف «${p.label}»', '“${p.label}” deleted', '« ${p.label} » supprimé')),
+        action: SnackBarAction(label: tr('تراجع', 'Undo', 'Annuler'), onPressed: () => _setSaved(before)),
+      ));
   }
 
   /// Bye7sob l toro2 l ne2sa ben l 3anewin. Bala internet, bi jarreb ma3 l akhbar l jeye.
@@ -577,30 +620,6 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  void _openPlaces() {
-    void back(VoidCallback then) {
-      Navigator.pop(context);
-      then();
-    }
-
-    Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-            builder: (_) => PlacesPage(
-                  saved: _book,
-                  alerts: Alerts.supported,
-                  onAdd: () => back(_pickSpot),
-                  onMove: (p) => back(() => _pickSpot(moving: p)),
-                  onUnwatch: (w) => _setAlert(w, false),
-                  onChange: (s) {
-                    _setSaved(s);
-                    _planTrips();
-                  },
-                )));
-  }
-
-  void _showRoute(Trip trip) => _fit(trip.route, bottom: _peek + .06);
-
   /// Computer aw tablet: l lawha 3al yamin, w l map 7adda.
   bool get _wide => MediaQuery.sizeOf(context).width >= 760;
 
@@ -618,123 +637,50 @@ class _MapPageState extends State<MapPage> {
         bottom: wide ? 60 : height * bottom));
   }
 
-  void _otherRoute() {
-    final trip = _trip!.next();
-    _setSaved(_saved.withTrip(trip));
-    _showRoute(trip);
-  }
-
-  void _setWay(Saved next) {
-    HapticFeedback.selectionClick();
-    _setSaved(next);
-    if (next.tooClose) return _say(tr('العنوانان قريبان جداً', 'The two addresses are too close', 'Les deux adresses sont trop proches'));
-    if (_trip case final t?) return _showRoute(t);
-    _planTrips().then((_) {
-      if (_trip case final t? when mounted && !_picking && _dirs == null) _showRoute(t);
-    });
-  }
-
-  /// "Men mawke3e l an": l GPS byetghayyar, fa mne7sob deghre badal ma n7fazo.
-  void _fromHere() {
-    final to = _saved.to;
-    to == null ? _startDirections() : _goSaved(to);
-  }
-
   // ---- Directions ----
-
-  void _startDirections() {
-    setState(() {
-      _pick = _Picking.to;
-      _found = null;
-    });
-    _zoomForPicking();
-  }
-
-  void _closeDirections() {
-    setState(() => _dirs = null);
-    _draw();
-  }
 
   List<Closure> get _closures => [
         for (final p in _points)
           if (p.isClosed && !p.isArea) (lat: p.lat, lng: p.lng, road: p.road),
       ];
 
-  Future<void> _placeEnd({required bool fromMe}) async {
-    final at = _map?.cameraPosition?.target;
-    if (at == null) return _say(tr('انتظر حتى تظهر الخريطة', 'Wait for the map to appear', "Attendez l'affichage de la carte"));
-    final spot = (lat: at.latitude, lng: at.longitude);
-    if (_pick == _Picking.from) return _planDirections(spot, _to!);
-    setState(() => _to = spot);
-    if (!fromMe) {
-      setState(() => _pick = _Picking.from);
-      return;
-    }
-    final me = await _startSpot();
-    if (!mounted || _pick != _Picking.to) return;
-    if (me == null) return setState(() => _pick = _Picking.from);
-    await _planDirections(me, spot);
-  }
-
   /// Mawke3 l shakhes, aw null iza lezem ykhtar b ido.
   Future<Spot?> _startSpot() async {
+    // 3refna wein houwe men shway: ma mnontor l GPS marra tenye.
+    final known = _me, at = _meAt;
+    if (known != null && at != null && DateTime.now().difference(at).inSeconds < 90 && inLebanon(known)) return known;
     final me = await _position();
     if (!mounted || me == null) return null;
     if (!inLebanon(me)) {
-      return _tell(tr('الهاتف يحدد موقعك خارج لبنان. اختر نقطة الانطلاق بيدك', 'Your phone places you outside Lebanon. Choose your start by hand', 'Le téléphone vous situe hors du Liban. Choisissez le départ à la main'));
+      return _tell(tr('الهاتف يحدد موقعك خارج لبنان. اختر عنواناً من اللائحة', 'Your phone places you outside Lebanon. Choose an address from the list', 'Le téléphone vous situe hors du Liban. Choisissez une adresse dans la liste'));
     }
     return me;
   }
 
-  /// Kabse we7de: men hon 3a 3enwen ma7fouz.
-  Future<void> _goSaved(SavedPlace p) async {
-    if (_planning || _locating) return;
-    final spot = p.spot;
-    _to = spot;
-    _found = Place(p.label, '', spot, 16);
-    final me = await _startSpot();
-    if (!mounted || _picking) return;
-    if (me == null) return setState(() => _pick = _Picking.from);
-    await _planDirections(me, spot);
-  }
-
-  void _changeStart(Directions dirs) {
+  /// Bi jib l tari2 ben "men" w "ila". Iza ghayyar ra2yo bel nos, l jaweb l 2adim byenkabb.
+  Future<void> _go() async {
+    final turn = ++_going;
+    final from = _from, to = _to;
     setState(() {
-      _to = dirs.to;
-      _found = Place(dirs.name, '', dirs.to, 16);
-      _pick = _Picking.from;
+      _dirs = null;
+      _planning = from != null && to != null;
     });
-    _zoomForPicking();
-  }
-
-  String _startName(Spot from) {
-    bool at(Spot? s) => s != null && metersBetween(s.lat, s.lng, from.lat, from.lng) < 50;
-    if (at(_me)) return tr('موقعي', 'My location', 'Ma position');
-    for (final p in _saved.places) {
-      if (at(p.spot)) return p.label;
-    }
-    return tr('المكان على الخريطة', 'Place on the map', 'Lieu sur la carte');
-  }
-
-  Future<void> _planDirections(Spot from, Spot to) async {
-    if (_planning) return;
-    if (metersBetween(from.lat, from.lng, to.lat, to.lng) < 200) {
-      return _say(tr('نقطة الانطلاق والوجهة قريبتان جداً', 'The start and destination are too close', 'Le départ et la destination sont trop proches'));
-    }
-    final found = _found?.spot;
-    final name = found != null && metersBetween(found.lat, found.lng, to.lat, to.lng) < 300
-        ? _found!.name
-        : _dirs?.to == to
-            ? _dirs!.name
-            : tr('المكان على الخريطة', 'Place on the map', 'Lieu sur la carte');
-    setState(() => _planning = true);
+    _draw();
+    if (from == null || to == null) return;
+    bool old() => !mounted || turn != _going;
     try {
-      final dirs = await Directions.plan(from, to, name, _closures);
-      if (!mounted) return;
-      setState(() {
-        _dirs = dirs;
-        _pick = _Picking.none;
-      });
+      Spot? me;
+      if (from.isHere || to.isHere) {
+        me = await _startSpot();
+        if (old() || me == null) return;
+      }
+      final a = from.isHere ? me! : from.spot, b = to.isHere ? me! : to.spot;
+      if (metersBetween(a.lat, a.lng, b.lat, b.lng) < 200) {
+        return _say(tr('العنوانان قريبان جداً', 'The two addresses are too close', 'Les deux adresses sont trop proches'));
+      }
+      final dirs = await Directions.plan(a, b, to.label, _closures);
+      if (old()) return;
+      setState(() => _dirs = dirs);
       _draw();
       HapticFeedback.lightImpact();
       _fit(dirs.route, bottom: .54);
@@ -744,16 +690,16 @@ class _MapPageState extends State<MapPage> {
         }
       });
     } on NoRoute {
-      if (mounted) _say(tr('لا طريق للسيارة بين النقطتين. حرّك الخريطة قليلاً', 'No road by car between these points. Move the map a little', 'Aucune route en voiture entre ces points. Déplacez un peu la carte'));
+      if (!old()) _say(tr('لا طريق للسيارة بين العنوانين', 'No road by car between these addresses', 'Aucune route en voiture entre ces adresses'));
     } catch (e) {
       debugPrint('directions: $e');
-      if (mounted) _say(tr('تعذّر حساب الطريق. تأكد من الإنترنت وحاول مجدداً', 'Could not work out the route. Check your internet and try again', 'Trajet introuvable. Vérifiez internet et réessayez'));
+      if (!old()) _say(tr('تعذّر حساب الطريق. تأكد من الإنترنت وحاول مجدداً', 'Could not work out the route. Check your internet and try again', 'Trajet introuvable. Vérifiez internet et réessayez'));
     } finally {
-      if (mounted) setState(() => _planning = false);
+      if (!old()) setState(() => _planning = false);
     }
   }
 
-  void _choose(int i) {
+  void _option(int i) {
     final dirs = _dirs!.choose(i);
     HapticFeedback.selectionClick();
     setState(() => _dirs = dirs);
@@ -810,9 +756,6 @@ class _MapPageState extends State<MapPage> {
     for (final mark in Mark.values) {
       await map.addImage(mark.name, await _image(mark, ratio));
     }
-    await map.addImage('home', await _image(null, ratio, icon: Icons.home));
-    await map.addImage('work', await _image(null, ratio, icon: Icons.work));
-    await map.addImage('place', await _image(null, ratio, icon: Icons.place));
     await map.addImage('to', await _image(null, ratio, icon: Icons.flag));
     await map.addImage('from', await _image(null, ratio, icon: Icons.directions_car));
     await map.addImage('me', await _dot(ratio));
@@ -822,7 +765,6 @@ class _MapPageState extends State<MapPage> {
     _styleReady = true;
     _seenMarks = {};
     _draw();
-    if (_picking) _zoomForPicking();
     _shopsFor = null;
     _drawShops();
   }
@@ -969,14 +911,6 @@ class _MapPageState extends State<MapPage> {
         data.add({'kind': icon});
       }
     }
-    if (dirs == null) {
-      for (final p in _saved.places) {
-        final icon = p.isHome ? 'home' : p.isWork ? 'work' : 'place';
-        symbols.add(SymbolOptions(
-            geometry: LatLng(p.spot.lat, p.spot.lng), iconImage: icon, iconSize: iconSize));
-        data.add({'kind': icon});
-      }
-    }
     if (_me case final me?) {
       symbols.add(SymbolOptions(geometry: LatLng(me.lat, me.lng), iconImage: 'me', iconSize: iconSize));
       data.add({'kind': 'me'});
@@ -1000,7 +934,7 @@ class _MapPageState extends State<MapPage> {
 
   void _onSymbolTap(Symbol symbol) {
     // Kabse 3a lawha maftou7a mesh lal map.
-    if (_picking || ModalRoute.of(context)?.isCurrent == false) return;
+    if (_open != null || ModalRoute.of(context)?.isCurrent == false) return;
     final index = (symbol.data?['index'] as num?)?.toInt();
     if (index == null) return;
     if (index < _shownPoints.length) _showPoint(_shownPoints[index]);
@@ -1137,19 +1071,23 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  /// Kabse 3a 3enwen: men mawke3ak la hounik.
-  Widget _chips() => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        child: Row(spacing: 8, children: [
-          for (final p in _saved.places)
-            MapChip(icon: placeIcon(p), label: p.label, onTap: () => _goSaved(p)),
-          MapChip(
-              icon: Icons.today_outlined,
-              label: tr('ملخص اليوم', 'Today', "Aujourd'hui"),
-              onTap: _openHistory),
-        ]),
-      );
+  Widget _tools() {
+    Widget round(String tip, IconData icon, VoidCallback onTap) => Material(
+          elevation: 3,
+          color: Sign.surface,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: IconButton(tooltip: tip, color: Sign.text, onPressed: onTap, icon: Icon(icon)),
+        );
+    return Row(spacing: 8, children: [
+      MapChip(icon: Icons.today_outlined, label: tr('ملخص اليوم', 'Today', "Aujourd'hui"), onTap: _openHistory),
+      Spacer(),
+      round(widget.dark ? tr('فاتح', 'Light', 'Clair') : tr('داكن', 'Dark', 'Sombre'),
+          widget.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+          () => settings.setTheme(widget.dark ? ThemeMode.light : ThemeMode.dark)),
+      round(tr('الإعدادات', 'Settings', 'Réglages'), Icons.tune, _openSettings),
+    ]);
+  }
 
   void _openSettings() => showModalBottomSheet<void>(
         context: context,
@@ -1311,7 +1249,7 @@ class _MapPageState extends State<MapPage> {
           ),
           IconButton(
             tooltip: tr('احسب من جديد', 'Work out again', 'Recalculer'),
-            onPressed: _planning ? null : () => _planDirections(dirs.from, dirs.to),
+            onPressed: _planning ? null : _go,
             icon: _planning
                 ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
                 : Icon(Icons.refresh),
@@ -1328,8 +1266,9 @@ class _MapPageState extends State<MapPage> {
             state: state(r.blocks),
             closed: r.blocks.any(closed),
             chosen: i == dirs.chosen,
-            onTap: () => _choose(i),
+            onTap: () => _option(i),
           ),
+      if (Alerts.supported) _alertSwitch(dirs),
       Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
         child: _shareButton(() => _shareRoute(dirs, note)),
@@ -1396,162 +1335,68 @@ class _MapPageState extends State<MapPage> {
         ),
       );
 
-  /// Metel Google Maps: "ila ayn?", w ba3da men wein la wein.
-  Widget _whereBar() {
-    final dirs = _dirs;
-    return Material(
-      elevation: 6,
-      color: Sign.surface,
-      borderRadius: BorderRadius.circular(dirs == null ? 27 : 20),
-      clipBehavior: Clip.antiAlias,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (dirs == null)
-          InkWell(
-            onTap: _startDirections,
-            child: SizedBox(
-              height: 54,
-              child: Row(children: [
-                SizedBox(width: 18),
-                Icon(Icons.search, color: Sign.accent),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(tr('إلى أين؟', 'Where to?', 'Où allez-vous ?'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 17, color: Sign.muted)),
-                ),
-                IconButton(
-                  tooltip: widget.dark ? tr('فاتح', 'Light', 'Clair') : tr('داكن', 'Dark', 'Sombre'),
-                  color: Sign.text,
-                  onPressed: () => settings.setTheme(widget.dark ? ThemeMode.light : ThemeMode.dark),
-                  icon: Icon(widget.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-                ),
-                IconButton(
-                  tooltip: tr('الإعدادات', 'Settings', 'Réglages'),
-                  color: Sign.text,
-                  onPressed: _openSettings,
-                  icon: Icon(Icons.tune),
-                ),
-                SizedBox(width: 5),
-              ]),
-            ),
-          )
-        else
-          Row(children: [
-            Expanded(
-              child: Column(children: [
-                _endRow(tr('من', 'From', 'De'), _startName(dirs.from), () => _changeStart(dirs)),
-                Divider(height: 1, color: Sign.line, indent: 18),
-                _endRow(tr('إلى', 'To', 'À'), dirs.name, _startDirections),
-              ]),
-            ),
-            IconButton(
-                tooltip: tr('أغلق الطرقات', 'Close directions', "Fermer l'itinéraire"),
-                onPressed: _closeDirections,
-                icon: Icon(Icons.close)),
-            SizedBox(width: 5),
-          ]),
-        if (_planning || _locating) LinearProgressIndicator(minHeight: 3),
-      ]),
+  Widget _alertSwitch(Directions dirs) {
+    final way = (from: _from?.id ?? '', to: _to?.id ?? '');
+    return SwitchListTile(
+      contentPadding: EdgeInsets.symmetric(horizontal: 20),
+      title: Text(tr('نبّهني إذا انقطعت هذه الطريق', 'Alert me if this route closes', 'M’alerter si ce trajet est coupé'),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Sign.text)),
+      subtitle: Text(
+          tr('حتى لو كان التطبيق مغلقاً، من 5 صباحاً حتى 11 ليلاً.', 'Even when the app is closed, 5 am to 11 pm.', 'Même application fermée, de 5 h à 23 h.'),
+          style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+      value: _alerts && _saved.watched.contains(way),
+      onChanged: _to!.isHere ? null : (on) => on ? _watch(dirs) : _unwatch(way),
     );
   }
 
-  Widget _endRow(String label, String name, VoidCallback onTap) => InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 48,
-          child: Row(children: [
-            SizedBox(width: 18),
-            SizedBox(width: 44, child: Text(label, style: TextStyle(fontSize: 14, color: Sign.muted))),
-            Expanded(
-              child: Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Sign.text)),
-            ),
-          ]),
-        ),
-      );
-
-  /// "Men" w "ila", w ta7ton shu fi 3al tari2.
-  Widget _wayTile() {
-    final way = _saved.way, trip = _trip;
-    final blocks = trip == null ? const <_Block>[] : _blocks(trip.route);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(20, 4, 8, 6),
-        child: Row(children: [
-          Expanded(
-              child: Text(tr('طريقك', 'Your route', 'Votre trajet'),
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Sign.text))),
-          if (_saved.places.isNotEmpty)
-            TextButton(onPressed: _openPlaces, child: Text(tr('عناويني', 'My addresses', 'Mes adresses'))),
-        ]),
-      ),
-      Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(20, 6, 6, 6),
-        child: WayPicker(
-          saved: _saved,
-          onChoose: (end, id) => _setWay(_saved.choose(end, id)),
-          onSwap: () => _setWay(_saved.swap()),
-          onHere: _fromHere,
-          onNew: (end) => _pickSpot(end: end),
-        ),
-      ),
-      if (way == null)
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, 4, 20, 10),
-          child: Text(tr('اختر من أين وإلى أين، لتعرف إن كان على طريقك قطع.', 'Choose from and to, to know if your route has a closure.', 'Choisissez le départ et l’arrivée pour savoir si votre trajet est coupé.'),
-              style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
-        )
-      else ...[
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, 6, 20, 4),
-          child: Row(spacing: 10, children: [
-            Expanded(
-              child: FilledButton(
-                  onPressed: _planning || _saved.tooClose ? null : () => _goWay(way),
-                  child: Text(tr('الوقت والطرقات', 'Time and routes', 'Durée et trajets'))),
-            ),
-            if (trip != null && trip.routes.length > 1)
-              OutlinedButton(onPressed: _otherRoute, child: Text(tr('طريق أخرى', 'Other route', 'Autre trajet'))),
-          ]),
-        ),
-        if (Alerts.supported)
-          SwitchListTile(
-            contentPadding: EdgeInsets.symmetric(horizontal: 20),
-            title: Text(tr('نبّهني إذا انقطعت', 'Alert me if it closes', 'M’alerter si elle est coupée'),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Sign.text)),
-            subtitle: Text(
-                tr('لهذه الطريق، حتى لو كان التطبيق مغلقاً. يصلك عادة خلال دقائق من نشر الخبر، من 5 صباحاً حتى 11 ليلاً.',
-                    'For this route, even when the app is closed. Usually within minutes of the news, 5 am to 11 pm.',
-                    "Pour ce trajet, même application fermée. En général quelques minutes après l'info, de 5 h à 23 h."),
-                style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
-            value: _alerts && _saved.isWatched,
-            onChanged: _saved.tooClose ? null : (on) => _setAlert(way, on),
-          ),
-        if (trip != null && blocks.isEmpty)
+  /// L toro2 li 3am nnabbeh 3anon, w shu wad3on hala2.
+  List<Widget> _watchedTiles() => [
+        if (_alerts && _saved.watched.isNotEmpty)
           Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-            child: Text(tr('لا خبر عن قطع عليها أو قربها.', 'No news of closures on it or near it.', 'Aucune coupure signalée dessus ou à proximité.'),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 2),
+            child: Text(tr('ننبّهك عن هذه الطرقات', 'We alert you about these routes', 'Nous vous alertons pour ces trajets'),
                 style: TextStyle(fontSize: 14, color: Sign.muted)),
           ),
-        for (final b in blocks)
-          RoadRow(
-            mark: b.hit == Hit.onRoute ? Mark.closed : Mark.near,
-            title: b.name,
-            subtitle: '${b.hit == Hit.onRoute ? tr('على طريقك', 'On your route', 'Sur votre trajet') : tr('قرب طريقك', 'Near your route', 'Près de votre trajet')}$sep${b.when}',
-            onTap: b.open,
-          ),
-      ],
-    ]);
-  }
+        if (_alerts)
+          for (final w in _saved.watched)
+            if (_saved.tripOf(w) case final trip?) _watchedTile(w, _blocks(trip.route).firstOrNull),
+      ];
 
-  Future<void> _goWay(Way way) {
-    final from = _saved.find(way.from)!, to = _saved.find(way.to)!;
-    _found = Place(to.label, '', to.spot, 16);
-    return _planDirections(from.spot, to.spot);
-  }
+  Widget _watchedTile(Way w, _Block? b) => ListTile(
+        contentPadding: EdgeInsetsDirectional.fromSTEB(20, 0, 8, 0),
+        leading: b == null
+            ? Icon(Icons.notifications_active_outlined, color: Sign.accent, size: 28)
+            : CustomPaint(size: Size.square(30), painter: MarkPainter(b.hit == Hit.onRoute ? Mark.closed : Mark.near)),
+        title: Text(
+            tr('من ${_saved.find(w.from)!.label} إلى ${_saved.find(w.to)!.label}', '${_saved.find(w.from)!.label} to ${_saved.find(w.to)!.label}', '${_saved.find(w.from)!.label} à ${_saved.find(w.to)!.label}'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Sign.text)),
+        subtitle: Text(
+            b == null
+                ? tr('لا خبر عن قطع عليها', 'No news of closures on it', 'Aucune coupure signalée')
+                : b.hit == Hit.onRoute
+                    ? tr('مقطوعة: ${b.name}', 'Closed: ${b.name}', 'Coupée : ${b.name}')
+                    : tr('قطع قريب منها: ${b.name}', 'Closure nearby: ${b.name}', 'Coupure à proximité : ${b.name}'),
+            style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.5)),
+        onTap: () => _show(w),
+        trailing: IconButton(
+            tooltip: tr('أوقف التنبيه', 'Stop the alert', "Arrêter l'alerte"),
+            color: Sign.muted,
+            onPressed: () => _unwatch(w),
+            icon: Icon(Icons.close)),
+      );
+
+  /// Khtar l tnen bas l tari2 ma 7adret.
+  Widget _retryTile() => Padding(
+        padding: EdgeInsets.fromLTRB(20, 2, 20, 10),
+        child: _planning
+            ? Text(tr('جارٍ حساب الطريق', 'Working out the route', 'Calcul du trajet'), style: TextStyle(fontSize: 16, color: Sign.muted))
+            : OutlinedButton.icon(
+                onPressed: _go,
+                icon: Icon(Icons.refresh),
+                label: Text(tr('احسب الطريق من جديد', 'Work out the route again', 'Recalculer le trajet'))),
+      );
 
   Widget _list(ScrollController? scroll) {
     final now = DateTime.now();
@@ -1574,7 +1419,8 @@ class _MapPageState extends State<MapPage> {
       ),
       if (_offline) _offlineTile(),
       if (_dirs case final d?) _directionsTile(d) else _verdict(),
-      if (_dirs == null) _wayTile(),
+      if (_dirs == null && _from != null && _to != null) _retryTile(),
+      if (_dirs == null) ..._watchedTiles(),
       if (_dirs == null) _summaryTile(),
       if (_news == null && !_failed)
         const LoadingRows()
@@ -1631,56 +1477,48 @@ class _MapPageState extends State<MapPage> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: PointerInterceptor(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-                  if (!_picking) _whereBar(),
-                  if (!_picking && _dirs == null) _chips(),
-                  if (!_picking && _dirs == null)
+                  FromToBar(
+                    from: _from,
+                    to: _to,
+                    open: _open,
+                    busy: _planning || _locating,
+                    onOpen: _toggle,
+                    onSwap: _swap,
+                    onClear: _to == null && _from != null ? null : _clear,
+                  ),
+                  if (_open case final end? when !_picking)
+                      AddressList(
+                        key: ValueKey('list $end'),
+                        end: end,
+                        saved: _saved,
+                        near: () => _me ?? switch (_map?.cameraPosition?.target) {
+                          final at? => (lat: at.latitude, lng: at.longitude),
+                          _ => null,
+                        },
+                        onPick: _choose,
+                        onMap: _pickOnMap,
+                        onRemove: _forget,
+                      ),
+                  if (_open == null && _dirs == null) ...[
+                    _tools(),
                     if (_update case final u?) _updateBar(u),
-                  if (_picking)
-                    PlaceSearch(
-                      key: ValueKey((_pick, _end)),
-                      hint: switch (_pick) {
-                        _Picking.spot => tr('ابحث عن العنوان', 'Search for the address', "Cherchez l'adresse"),
-                        _Picking.from => tr('ابحث عن نقطة الانطلاق', 'Search for your start', 'Cherchez votre départ'),
-                        _ => tr('ابحث عن وجهتك', 'Search for your destination', 'Cherchez votre destination'),
-                      },
-                      near: () => _me ?? switch (_map?.cameraPosition?.target) {
-                        final at? => (lat: at.latitude, lng: at.longitude),
-                        _ => null,
-                      },
-                      onPick: (p) {
-                        if (_pick == _Picking.to) _found = p;
-                        _spotFound = p;
-                        _map?.animateCamera(CameraUpdate.newLatLngZoom(
-                            LatLng(p.spot.lat, p.spot.lng), p.zoom));
-                      },
-                    ),
+                  ],
                 ])),
               ),
             );
-    final panel = PointerInterceptor(child: switch (_pick) {
-                  _Picking.to || _Picking.from => EndPanel(
-                      isStart: _pick == _Picking.from,
-                      busy: _planning || _locating,
-                      onCancel: () => setState(() => _pick = _Picking.none),
-                      onPlace: (fromMe) => _placeEnd(fromMe: fromMe)),
-                  _ => SpotPanel(
-                      end: _end,
-                      busy: _locating,
-                      name: _moving?.label,
-                      onCancel: _stopPicking,
-                      onHere: _spotHere,
-                      onPlace: _placeSpot),
-                });
+    final panel = PointerInterceptor(child: MapPickPanel(end: _open ?? End.to, onCancel: () => setState(() => _picking = false), onPlace: _placeSpot));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
       child: PopScope(
-        canPop: !_picking && _dirs == null,
+        canPop: _open == null && _to == null,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           if (_picking) {
-            _stopPicking();
+            setState(() => _picking = false);
+          } else if (_open != null) {
+            _closeList();
           } else {
-            _closeDirections();
+            _clear();
           }
         },
         child: Scaffold(
@@ -1705,7 +1543,11 @@ class _MapPageState extends State<MapPage> {
                 onStyleLoadedCallback: _onStyleLoaded,
                 onCameraIdle: _drawShops,
                 onMapClick: (_, at) {
-                  if (_picking) _map?.animateCamera(CameraUpdate.newLatLng(at));
+                  if (_picking) {
+                    _map?.animateCamera(CameraUpdate.newLatLng(at));
+                  } else if (_open != null) {
+                    _closeList();
+                  }
                 },
               )),
             if (_picking)
@@ -1749,11 +1591,11 @@ class _MapPageState extends State<MapPage> {
               )
             else
               top,
-            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+            if (_open == null || _picking)
               Positioned(
                 // Shmel dayman: zerr ma3loumet l map 3al yamin.
                 left: 12,
-                bottom: wide ? 48 : height * (_picking ? (kIsWeb ? .42 : .36) : kIsWeb ? _peek + .06 : _peek + .02),
+                bottom: wide ? 48 : height * (_picking ? (kIsWeb ? .3 : .25) : kIsWeb ? _peek + .06 : _peek + .02),
                 child: PointerInterceptor(child: SizedBox.square(dimension: 50, child: FloatingActionButton(
                   shape: const CircleBorder(),
                   tooltip: tr('موقعي', 'My location', 'Ma position'),
@@ -1766,7 +1608,7 @@ class _MapPageState extends State<MapPage> {
                       : Icon(Icons.my_location),
                 ))),
               ),
-            if (wide || (_picking && MediaQuery.viewInsetsOf(context).bottom > 0))
+            if (wide || (_open != null && !_picking))
               // Bala hayda, l Stack byesghar la sefer.
               SizedBox.expand()
             else if (_picking)

@@ -53,15 +53,14 @@ Future<void> _tour() async {
   await step('01-map', 45, () {});
   await step('02-listen', 2, () => t.tap(find.byTooltip('اسمع الوضع').first));
   await step('03-search', 16, () async {
-    await t.tap(find.text('إلى أين؟'));
+    await t.tap(find.text('اختر العنوان'));
     await wait(3);
     await type('خلدة');
   });
-  await step('04-picked', 12, () => t.tap(find.text('البحار خلده')));
-  await step('05-route', 60, () => t.tap(find.text('خذني من موقعي')));
+  await step('04-route', 60, () => t.tap(find.text('البحار خلده')));
   await step('06-route-list', 4, () => t.drag(find.byType(ListView).last, const Offset(0, -420)));
   await step('07-listen-route', 2, () => t.tap(find.byTooltip('اسمع الوضع').first));
-  await step('08-closed-directions', 6, () => t.tap(find.byTooltip('أغلق الطرقات')));
+  await step('08-closed-directions', 6, () => t.tap(find.byTooltip('امسح الطريق')));
   await step('09-dark', 20, () => t.tap(find.byTooltip('داكن')));
   await step('10-my-location', 15, () => t.tap(find.byTooltip('موقعي')));
   await step('11-closure-on-map', 15, () => t.tap(find.text('الأوزاعي').first));

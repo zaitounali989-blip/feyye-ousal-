@@ -82,10 +82,13 @@ List<Place> parsePlaces(String body) {
 }
 
 class PlaceSearch extends StatefulWidget {
-  const PlaceSearch({super.key, required this.hint, required this.onPick, this.near});
+  const PlaceSearch({super.key, required this.hint, required this.onPick, this.near, this.idle = const []});
   final Spot? Function()? near;
   final String hint;
   final ValueChanged<Place> onPick;
+
+  /// Shu byotla3 abel ma yektob shi.
+  final List<Widget> idle;
 
   @override
   State<PlaceSearch> createState() => _PlaceSearchState();
@@ -148,7 +151,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
         }
         setState(() {
           _found = null;
-          _error = tr('تعذّر البحث. تأكد من الإنترنت، أو حرّك الخريطة بيدك', 'Search failed. Check your internet, or move the map by hand', 'Recherche impossible. Vérifiez internet ou déplacez la carte');
+          _error = tr('تعذّر البحث. تأكد من الإنترنت، أو امسح واختر من الخريطة', 'Search failed. Check your internet, or clear and choose on the map', 'Recherche impossible. Vérifiez internet, ou effacez et choisissez sur la carte');
           _busy = false;
         });
       }
@@ -159,7 +162,6 @@ class _PlaceSearchState extends State<PlaceSearch> {
     _wait?.cancel();
     _turn++;
     _focus.unfocus();
-    _text.text = p.name;
     setState(() {
       _found = null;
       _error = null;
@@ -180,11 +182,11 @@ class _PlaceSearchState extends State<PlaceSearch> {
     final room = MediaQuery.sizeOf(context).height -
         MediaQuery.viewInsetsOf(context).bottom -
         MediaQuery.paddingOf(context).top -
-        90;
+        190;
     return Material(
       elevation: 6,
       color: Sign.surface,
-      borderRadius: BorderRadius.circular(26),
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(
@@ -219,8 +221,13 @@ class _PlaceSearchState extends State<PlaceSearch> {
         if (found != null && found.isEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: Text(tr('لا نتيجة. جرّب اسم الحي أو الضيعة أو معلم قريب، ثم حرّك الخريطة', 'No results. Try the neighbourhood, village or a nearby landmark, then move the map', 'Aucun résultat. Essayez le quartier, le village ou un repère proche, puis déplacez la carte'),
+            child: Text(tr('لا نتيجة. جرّب اسم الحي أو الضيعة أو معلم قريب، أو امسح واختر من الخريطة', 'No results. Try the neighbourhood, village or a nearby landmark, or clear and choose on the map', 'Aucun résultat. Essayez le quartier, le village ou un repère proche, ou effacez et choisissez sur la carte'),
                 style: TextStyle(fontSize: 15, height: 1.5)),
+          ),
+        if (found == null && _error == null && widget.idle.isNotEmpty && _text.text.trim().length < 2)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: room.clamp(120, 480).toDouble()),
+            child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: widget.idle),
           ),
         if (found != null && found.isNotEmpty)
           ConstrainedBox(
@@ -240,7 +247,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
                           if (p.area.isNotEmpty)
                             Text(p.area, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Sign.muted)),
                           if (p.rough)
-                            Text(tr('الموقع تقريبي، حرّك الخريطة إذا لزم', 'Approximate location, move the map if needed', 'Position approximative, déplacez la carte si besoin'),
+                            Text(tr('الموقع تقريبي', 'Approximate location', 'Position approximative'),
                                 style: TextStyle(fontSize: 13, color: Sign.muted)),
                         ]),
                       ),

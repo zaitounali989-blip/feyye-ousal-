@@ -97,10 +97,10 @@ class _IntroPageState extends State<IntroPage> {
                     ),
                     _page(
                       IntroArt.trip,
-                      tr('طريقك كل يوم', 'Your daily road', 'Votre trajet quotidien'),
-                      tr('اختر من أين وإلى أين: البيت، العمل، الجامعة أو أي عنوان. وكلما فتحت التطبيق نخبرك إن كان على طريقك قطع.',
-                          'Choose from and to: home, work, university or any address. Each time you open the app, we tell you if there is a closure on your way.',
-                          "Choisissez le départ et l'arrivée : maison, travail, université ou toute adresse. À chaque ouverture, nous signalons les coupures sur votre route."),
+                      tr('من وإلى', 'From and to', 'De et à'),
+                      tr('فوق الخريطة، اختر «من» و«إلى» من اللائحة. تظهر طريقك فوراً، ونخبرك إن كان عليها قطع.',
+                          'Above the map, choose “From” and “To” from the list. Your route shows at once, and we tell you if there is a closure on it.',
+                          "Au-dessus de la carte, choisissez « De » et « À » dans la liste. Votre trajet s'affiche aussitôt, avec les coupures signalées."),
                     ),
                   ],
                 ),
@@ -130,7 +130,7 @@ class _IntroPageState extends State<IntroPage> {
                       // Apple (5.1.1): abel so2el l iPhone, l zerr "Continue" bas, bala "Not now".
                       1 when isIPhone => tr('متابعة', 'Continue', 'Continuer'),
                       1 => tr('اسمح بالموقع', 'Allow location', 'Autoriser la position'),
-                      _ => tr('حدّد طريقك', 'Set your route', 'Définir votre trajet'),
+                      _ => tr('اختر طريقك', 'Choose your route', 'Choisir votre trajet'),
                     }),
                   ),
                   // Byeb2a l matra7 ma7jouz la ma yenatto l zrar.
