@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
@@ -51,21 +52,6 @@ void main() {
     expect(p.road.first.last, [33.2, 35.1]);
     expect(closedCount(2), 'طريقان مقطوعتان');
     expect(closedCount(3), '3 طرقات مقطوعة');
-  });
-
-  test('quiet style: Arabic names, no shops, roads recoloured', () {
-    final out = jsonDecode(quietStyle(jsonEncode({
-      'layers': [
-        {'id': 'background', 'type': 'background', 'paint': {'background-color': '#000'}},
-        {'id': 'poi_r1', 'type': 'symbol'},
-        {'id': 'road_motorway', 'type': 'line', 'source-layer': 'transportation', 'paint': <String, dynamic>{}},
-        {'id': 'label_city', 'type': 'symbol', 'source-layer': 'place', 'layout': {'text-field': 'x'}},
-      ],
-    }))) as Map<String, dynamic>;
-    final layers = out['layers'] as List;
-    expect(layers.length, 4);
-    expect(layers[2]['paint']['line-color'], '#FBDD8E');
-    expect(layers[3]['layout']['text-field'][0], 'coalesce');
   });
 
   group('my route', () {
@@ -141,20 +127,6 @@ void main() {
     expect(h.events[1].name, 'Salim Salam');
     expect(closedCount(3), '3 closed roads');
     settings.lang = AppLang.ar;
-  });
-
-  test('dark map style recolours land and labels', () {
-    final out = jsonDecode(quietStyle(jsonEncode({
-      'layers': [
-        {'id': 'background', 'type': 'background'},
-        {'id': 'natural_earth', 'type': 'raster'},
-        {'id': 'label_city', 'type': 'symbol', 'source-layer': 'place', 'layout': <String, dynamic>{}},
-      ],
-    }), dark: true, lang: 'en')) as Map<String, dynamic>;
-    final layers = out['layers'] as List;
-    expect(layers.length, 2);
-    expect(layers[0]['paint']['background-color'], '#1E2730');
-    expect(layers[1]['layout']['text-field'][1], ['get', 'name:en']);
   });
 
   test('headlines come without the outlet name', () {
@@ -277,10 +249,6 @@ void main() {
     });
     test('name plus area', () => expect(first('spinneys saida'), 'Spinneys Saida'));
     test('nothing for nonsense', () => expect(findShops(all, 'zzqqxxkk'), isEmpty));
-    test('only what is on screen', () {
-      final f = shopsAround(all, south: 33.89, north: 33.90, west: 35.48, east: 35.49)['features'] as List;
-      expect(f.length, inInclusiveRange(20, 350));
-    });
     test('an area with that name comes before shops, twins once', () {
       const at = (lat: 33.896, lng: 35.482);
       final shops = [Shop('Hamra Cafe', '', '', 'cafe', at, 1), Shop('Books', '', '', 'shop', at, 1)];
@@ -359,6 +327,19 @@ void main() {
       expect(duration(o.first.seconds), '16 د');
       expect(duration(4800), '1 س 20 د');
     });
+  });
+
+  test('the whole route lands in the free part of the screen', () {
+    const w = 400.0, h = 900.0, covered = 300.0;
+    final route = [[33.80, 35.48], [33.90, 35.52], [33.85, 35.60]];
+    final f = fitRoute(route, width: w, height: h, top: 200, bottom: 480, side: 40, covered: covered);
+    double y(double lat) => (1 - log(tan(pi / 4 + lat * pi / 360)) / pi) / 2;
+    final scale = 256 * pow(2, f.zoom);
+    for (final p in route) {
+      final sx = w / 2 + (p[1] - f.at.lng) / 360 * scale, sy = (h - covered) / 2 + (y(p[0]) - y(f.at.lat)) * scale;
+      expect(sx, inInclusiveRange(39.9, 360.1));
+      expect(sy, inInclusiveRange(199.9, 420.1));
+    }
   });
 
   test('new version: only a newer build that was not skipped', () {

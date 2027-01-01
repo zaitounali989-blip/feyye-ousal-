@@ -19,6 +19,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/.android/debug.keystore, key: debug-keystore-v1 }
       - name: Create Android project
+        env: { MAPS_KEY: "${{ secrets.GOOGLE_MAPS_KEY }}" }
         run: |
           mkdir -p ~/.android
           [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
@@ -28,6 +29,10 @@ jobs:
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"\/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"\/>\n    <application/' $M
           sed -i '0,/<queries>/s//<queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE"\/><\/intent>/' $M
           grep -q 'permission.INTERNET' $M && grep -q TTS_SERVICE $M
+          # Ma mnenshor map fadye: bala key, main w preview bi wa2fo hon.
+          if [ -z "$MAPS_KEY" ]; then echo "::warning::GOOGLE_MAPS_KEY na2es, l map btotla3 fadye"; case "$GITHUB_REF_NAME" in main|preview) exit 1;; esac; fi
+          sed -i "s|</application>|    <meta-data android:name=\"com.google.android.geo.API_KEY\" android:value=\"${MAPS_KEY:-none}\"/>\n    </application>|" $M
+          grep -q geo.API_KEY $M
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp assets/icon/$d.png android/app/src/main/res/mipmap-$d/ic_launcher.png; done
           cp -r android_res/res/. android/app/src/main/res/
           # Lezem lal notifications.

@@ -15,8 +15,11 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
-      - name: Map library version the plugin expects
-        run: grep -rnoE "maplibre-gl@[^/'\"]*" ~/.pub-cache/hosted/pub.dev/maplibre_gl*/ --include=*.html --include=*.md --include=*.dart | sort -u | tail -20
+      # Bala key (branch l tajribe), Google bi farje l map bas ma3 "for development purposes only".
+      - name: Google Maps key
+        env: { KEY: "${{ secrets.GOOGLE_MAPS_KEY_WEB }}" }
+        run: |
+          if [ -n "$KEY" ]; then sed -i "s/key=GOOGLE_MAPS_KEY/key=$KEY/" web/index.html; else sed -i 's/?key=GOOGLE_MAPS_KEY//' web/index.html; fi
       - run: >-
           flutter build web --release --base-href "/${{ github.event.repository.name }}/"
           --dart-define=DATA_URL=https://raw.githubusercontent.com/${{ github.repository }}/data/closures.json

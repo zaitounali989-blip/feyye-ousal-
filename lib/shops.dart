@@ -68,21 +68,3 @@ List<Shop> findShops(List<Shop> all, String text, {Spot? near, int limit = 8}) {
   hits.sort((a, b) => a.$1.compareTo(b.$1));
   return [for (final h in hits.take(limit)) h.$2];
 }
-
-/// Li lezem ybayno 3al map hala2. [span]: nos l shashe b daraje.
-Map<String, dynamic> shopsAround(List<Shop> all, {required double south, required double north, required double west, required double east, int limit = 350}) => {
-      'type': 'FeatureCollection',
-      'features': [
-        for (final (i, s) in all
-            .where((s) =>
-                s.flag == 1 && s.spot.lat > south && s.spot.lat < north && s.spot.lng > west && s.spot.lng < east)
-            .take(limit)
-            .indexed)
-          {
-            'type': 'Feature',
-            'id': i,
-            'properties': {'name': s.name, 'icon': s.icon, 'order': i},
-            'geometry': {'type': 'Point', 'coordinates': [s.spot.lng, s.spot.lat]},
-          },
-      ],
-    };

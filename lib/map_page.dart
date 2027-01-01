@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -58,7 +58,6 @@ class _MapPageState extends State<MapPage> {
   AppUpdate? _update;
   bool _alerts = false;
   late final AppLifecycleListener _life;
-  Set<String> _seenMarks = {};
   Saved _saved = const Saved();
 
   /// "Men" w "ila" li fo2 l map.
@@ -84,21 +83,21 @@ class _MapPageState extends State<MapPage> {
   List<List<double>>? get _active => _dirs?.route;
   bool _locating = false;
 
-  String? _style;
-  int _styleTurn = 0, _styleKey = 0;
-  CameraPosition _camera = CameraPosition(target: LatLng(33.838, 35.515), zoom: 11.5);
+  CameraPosition _camera = const CameraPosition(target: LatLng(33.838, 35.515), zoom: 11.5);
+
+  /// Wein l map hala2.
+  late CameraPosition _view = _camera;
   History? _history;
   final _tts = FlutterTts();
   bool _speaking = false;
-  MapLibreMapController? _map;
-  bool _styleReady = false;
-  Future<void> _drawing = Future.value();
-  List<NewsPoint> _shownPoints = [];
+  GoogleMapController? _map;
+  Map<String, BitmapDescriptor>? _icons;
+  Set<Marker> _markers = {};
+  Set<Polyline> _lines = {};
 
   @override
   void initState() {
     super.initState();
-    _loadStyle();
     _tts
       ..setCompletionHandler(_stoppedSpeaking)
       ..setCancelHandler(_stoppedSpeaking)
@@ -124,7 +123,7 @@ class _MapPageState extends State<MapPage> {
           final left = _left;
           _left = null;
           if (left != null && DateTime.now().difference(left).inMinutes >= 10) {
-            _camera = _map?.cameraPosition ?? _camera;
+            _camera = _view;
             _openAtMe(ask: false);
           }
         });
@@ -220,24 +219,8 @@ class _MapPageState extends State<MapPage> {
   void didUpdateWidget(MapPage old) {
     super.didUpdateWidget(old);
     if (old.dark == widget.dark && old.lang == widget.lang) return;
-    // Map jdide bi lawn aw logha jdide, w bi nafs l matra7.
-    _camera = _map?.cameraPosition ?? _camera;
-    _styleReady = false;
-    _map = null;
-    _style = null;
-    _loadStyle();
+    _compose();
     if (_speaking) _tts.stop();
-  }
-
-  Future<void> _loadStyle() async {
-    final turn = ++_styleTurn;
-    final style = await loadStyle(dark: widget.dark, lang: widget.lang.name);
-    if (mounted && turn == _styleTurn) {
-      setState(() {
-        _style = style;
-        _styleKey = turn;
-      });
-    }
   }
 
   Future<void> _loadHistory() async {
@@ -360,14 +343,7 @@ class _MapPageState extends State<MapPage> {
     }
     _retry?.cancel();
     if (_offline) _retry = Timer(const Duration(seconds: 20), _refresh);
-    if (back) {
-      _loadHistory();
-      // L map ma l72et te7mal abel ma yerja3 l internet.
-      if (!_styleReady) {
-        _map = null;
-        _loadStyle();
-      }
-    }
+    if (back) _loadHistory();
   }
 
   List<NewsPoint> get _points {
@@ -403,14 +379,12 @@ class _MapPageState extends State<MapPage> {
   void _center(Spot at) {
     if (_picking || _to != null) return;
     // L shakhes 7arrak l map b ido: ma mnerja3 mnshida.
-    final now = _map?.cameraPosition;
-    if (now != null &&
-        (metersBetween(now.target.latitude, now.target.longitude, _camera.target.latitude, _camera.target.longitude) > 100 ||
-            (now.zoom - _camera.zoom).abs() > .1)) {
+    if (metersBetween(_view.target.latitude, _view.target.longitude, _camera.target.latitude, _camera.target.longitude) > 100 ||
+        (_view.zoom - _camera.zoom).abs() > .1) {
       return;
     }
     // L map ma tolo3 ba3d: hek btefta7 deghre bel matra7 l sa7.
-    _camera = CameraPosition(target: LatLng(at.lat, at.lng), zoom: 14);
+    _camera = _view = CameraPosition(target: LatLng(at.lat, at.lng), zoom: 14);
     _map?.moveCamera(CameraUpdate.newCameraPosition(_camera));
   }
 
@@ -488,8 +462,7 @@ class _MapPageState extends State<MapPage> {
 
   /// Men 2arib la yen7att l dabbous bel mawke3 l mazbout.
   void _zoomForPicking() {
-    final zoom = _map?.cameraPosition?.zoom ?? 0;
-    if (zoom < 14.5) _map?.animateCamera(CameraUpdate.zoomTo(14.5));
+    if (_view.zoom < 14.5) _map?.animateCamera(CameraUpdate.zoomTo(14.5));
   }
 
   // ---- Trip ----
@@ -525,8 +498,8 @@ class _MapPageState extends State<MapPage> {
   }
 
   Future<void> _placeSpot() async {
-    final at = _map?.cameraPosition?.target;
-    if (at == null) return _say(tr('انتظر حتى تظهر الخريطة', 'Wait for the map to appear', "Attendez l'affichage de la carte"));
+    final at = _view.target;
+    if (_map == null) return _say(tr('انتظر حتى تظهر الخريطة', 'Wait for the map to appear', "Attendez l'affichage de la carte"));
     final spot = (lat: at.latitude, lng: at.longitude);
     final name = nameNear(await loadShops(), spot);
     if (!mounted || !_picking) return;
@@ -621,21 +594,25 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
+  /// 3al kbir, l lawha janb l map, mesh fo2a.
+  static const _side = 464.0;
+
   /// Computer aw tablet: l lawha 3al yamin, w l map 7adda.
   bool get _wide => MediaQuery.sizeOf(context).width >= 760;
 
+  /// L matra7 li bi ghatti l lawha ta7et: "nos" l map (w esem Google) fo2o.
+  double get _covered => _wide ? 0 : MediaQuery.sizeOf(context).height * (_picking ? .25 : _peek);
+
   void _fit(List<List<double>> route, {required double bottom}) {
-    final wide = _wide;
-    final lats = [for (final p in route) p[0]], lngs = [for (final p in route) p[1]];
-    final height = MediaQuery.sizeOf(context).height;
-    _map?.animateCamera(CameraUpdate.newLatLngBounds(
-        LatLngBounds(
-            southwest: LatLng(lats.reduce(min), lngs.reduce(min)),
-            northeast: LatLng(lats.reduce(max), lngs.reduce(max))),
-        left: 40,
-        right: 40,
-        top: wide ? 60 : height * .22,
-        bottom: wide ? 60 : height * bottom));
+    final wide = _wide, size = MediaQuery.sizeOf(context);
+    final to = fitRoute(route,
+        width: size.width - (wide ? _side : 0),
+        height: size.height,
+        top: wide ? 60 : size.height * .22,
+        bottom: wide ? 60 : size.height * bottom,
+        side: 40,
+        covered: _covered);
+    _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(to.at.lat, to.at.lng), to.zoom));
   }
 
   // ---- Directions ----
@@ -749,58 +726,22 @@ class _MapPageState extends State<MapPage> {
 
   // ---- Map ----
 
-  Future<void> _onStyleLoaded() async {
-    final map = _map;
-    if (map == null) return;
-    if (!mounted) return;
+  Future<void> _mapReady(GoogleMapController map) async {
+    _map = map;
     final ratio = MediaQuery.devicePixelRatioOf(context);
-    for (final mark in Mark.values) {
-      await map.addImage(mark.name, await _image(mark, ratio));
+    if (_icons == null) {
+      BitmapDescriptor icon(Uint8List png) => BitmapDescriptor.bytes(png, imagePixelRatio: ratio);
+      _icons = {
+        for (final mark in Mark.values) mark.name: icon(await _image(mark, ratio)),
+        'to': icon(await _image(null, ratio, icon: Icons.flag)),
+        'from': icon(await _image(null, ratio, icon: Icons.directions_car)),
+        'me': icon(await _dot(ratio)),
+      };
     }
-    await map.addImage('to', await _image(null, ratio, icon: Icons.flag));
-    await map.addImage('from', await _image(null, ratio, icon: Icons.directions_car));
-    await map.addImage('me', await _dot(ratio));
-    await map.setSymbolIconAllowOverlap(true);
+    if (!mounted || _map != map) return;
     // L mawke3 momken yousal abel ma tejhaz l map.
-    if (!_picking && _dirs == null) await map.moveCamera(CameraUpdate.newCameraPosition(_camera));
-    _styleReady = true;
-    _seenMarks = {};
+    if (!_picking && _dirs == null) map.moveCamera(CameraUpdate.newCameraPosition(_camera));
     _draw();
-    _shopsFor = null;
-    _drawShops();
-  }
-
-  LatLngBounds? _shopsFor;
-
-  /// Bas li b shashtak (w shway 7awleha), men zoom 15 w tlou3.
-  Future<void> _drawShops() async {
-    final map = _map;
-    if (map == null || !_styleReady || (map.cameraPosition?.zoom ?? 0) < 14.7) return;
-    try {
-      final v = await map.getVisibleRegion();
-      final had = _shopsFor;
-      if (had != null &&
-          had.southwest.latitude <= v.southwest.latitude &&
-          had.southwest.longitude <= v.southwest.longitude &&
-          had.northeast.latitude >= v.northeast.latitude &&
-          had.northeast.longitude >= v.northeast.longitude &&
-          // Ba3d ma n2arreb ktir, l limit bi khalle ma7allet ne2sa.
-          had.northeast.latitude - had.southwest.latitude < 3 * (v.northeast.latitude - v.southwest.latitude)) {
-        return;
-      }
-      final dy = (v.northeast.latitude - v.southwest.latitude) * .3, dx = (v.northeast.longitude - v.southwest.longitude) * .3;
-      final area = LatLngBounds(
-          southwest: LatLng(v.southwest.latitude - dy, v.southwest.longitude - dx),
-          northeast: LatLng(v.northeast.latitude + dy, v.northeast.longitude + dx));
-      final all = await loadShops();
-      if (!mounted || _map != map || !_styleReady) return;
-      await map.setGeoJsonSource(shopSource, shopsAround(all,
-          south: area.southwest.latitude, north: area.northeast.latitude,
-          west: area.southwest.longitude, east: area.northeast.longitude));
-      _shopsFor = area;
-    } catch (e) {
-      debugPrint('shops: $e');
-    }
   }
 
   static Future<Uint8List> _dot(double ratio) async {
@@ -845,100 +786,56 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _draw() {
-    _drawing = _drawing.then((_) => _drawNow()).catchError((Object e) => debugPrint('draw: $e'));
+    if (mounted) setState(_compose);
   }
 
-  Future<void> _drawNow() async {
-    final map = _map;
-    if (map == null || !_styleReady || !mounted) return;
-    _shownPoints = _points;
-    // 3al web, l soura btotla3 b 7ajma l kemil iza ma sagharneha.
-    final iconSize = kIsWeb ? 1 / MediaQuery.devicePixelRatioOf(context) : 1.0;
-    final symbols = <SymbolOptions>[];
-    final data = <Map<String, dynamic>>[];
-    final casings = <LineOptions>[];
-    final lines = <LineOptions>[];
-    final calm = MediaQuery.disableAnimationsOf(context);
-    final marks = <String>{};
-    final fresh = <int>[];
-    void add(double lat, double lng, Mark mark, RoadLines road, String kind, int index) {
-      final id = '$lat,$lng,${mark.name}';
-      marks.add(id);
-      final pop = !calm && !_seenMarks.contains(id);
-      if (pop) fresh.add(symbols.length);
-      symbols.add(SymbolOptions(
-          geometry: LatLng(lat, lng), iconImage: mark.name, iconSize: pop ? iconSize * .4 : iconSize));
-      data.add({'kind': kind, 'index': index});
-      if (mark == Mark.open) return;
-      for (final line in road) {
-        final geometry = [for (final p in line) LatLng(p[0], p[1])];
-        casings.add(LineOptions(
-            geometry: geometry, lineColor: widget.dark ? '#151C23' : '#FFFFFF', lineWidth: 12, lineJoin: 'round'));
-        lines.add(LineOptions(
-            geometry: geometry,
-            lineColor: '#C9201C',
-            lineWidth: 7,
-            lineJoin: 'round'));
+  /// Kel li mnersmo fo2 l map: l eshara, l tari2, w l amaken.
+  void _compose() {
+    final icons = _icons;
+    if (icons == null) return;
+    final markers = <Marker>{}, lines = <Polyline>{};
+    void mark(String id, String icon, Spot at, {int z = 0, VoidCallback? onTap}) => markers.add(Marker(
+        markerId: MarkerId(id),
+        position: LatLng(at.lat, at.lng),
+        icon: icons[icon]!,
+        anchor: const Offset(.5, .5),
+        zIndexInt: z,
+        consumeTapEvents: true,
+        onTap: onTap));
+    void line(String id, List<List<double>> path, Color color, int width, int z) => lines.add(Polyline(
+        polylineId: PolylineId(id),
+        points: [for (final p in path) LatLng(p[0], p[1])],
+        color: color,
+        width: width,
+        zIndex: z,
+        jointType: JointType.round,
+        startCap: Cap.roundCap,
+        endCap: Cap.roundCap));
+
+    for (final (i, p) in _points.indexed) {
+      mark('news $i', p.isClosed ? Mark.closed.name : Mark.open.name, (lat: p.lat, lng: p.lng), z: p.isClosed ? 2 : 1, onTap: () {
+        // Kabse 3a lawha maftou7a mesh lal map.
+        if (_opened == null && ModalRoute.of(context)?.isCurrent != false) _showPoint(p);
+      });
+      if (!p.isClosed) continue;
+      for (final (j, road) in p.road.indexed) {
+        line('edge $i $j', road, widget.dark ? const Color(0xFF151C23) : Colors.white, 12, 4);
+        line('closed $i $j', road, const Color(0xFFC9201C), 7, 5);
       }
     }
-
-    for (final (i, p) in _shownPoints.indexed) {
-      add(p.lat, p.lng, p.isClosed ? Mark.closed : Mark.open, p.road, 'news', i);
-    }
-    final dirs = _dirs;
-    final active = _active;
-    final path = [
-      if (dirs != null)
-        for (final (i, o) in dirs.options.indexed)
-          if (i != dirs.chosen)
-            LineOptions(
-                geometry: [for (final p in o.line) LatLng(p[0], p[1])],
-                lineColor: widget.dark ? '#8593A0' : '#7D8A96',
-                lineWidth: 4,
-                lineOpacity: .7,
-                lineJoin: 'round'),
+    if (_dirs case final dirs?) {
+      for (final (i, o) in dirs.options.indexed) {
+        if (i != dirs.chosen) line('other $i', o.line, widget.dark ? const Color(0xFF8593A0) : const Color(0xFF7D8A96), 5, 1);
+      }
       // Khat azra2 3arid b 7deid ghame2.
-      if (active != null)
-        for (final (color, width) in [('#0F429A', 10.0), ('#2F7BF0', 6.5)])
-          LineOptions(
-              geometry: [for (final p in active) LatLng(p[0], p[1])],
-              lineColor: color,
-              lineWidth: dirs == null ? width - 2 : width,
-              lineJoin: 'round'),
-    ];
-    if (dirs != null) {
-      for (final (spot, icon) in [(dirs.from, 'from'), (dirs.to, 'to')]) {
-        symbols.add(SymbolOptions(geometry: LatLng(spot.lat, spot.lng), iconImage: icon, iconSize: iconSize));
-        data.add({'kind': icon});
-      }
+      line('route edge', dirs.route, const Color(0xFF0F429A), 10, 2);
+      line('route', dirs.route, const Color(0xFF2F7BF0), 6, 3);
+      mark('from', 'from', dirs.from, z: 3);
+      mark('to', 'to', dirs.to, z: 3);
     }
-    if (_me case final me?) {
-      symbols.add(SymbolOptions(geometry: LatLng(me.lat, me.lng), iconImage: 'me', iconSize: iconSize));
-      data.add({'kind': 'me'});
-    }
-    await map.clearLines();
-    await map.clearSymbols();
-    if (path.isNotEmpty || casings.isNotEmpty) await map.addLines([...path, ...casings, ...lines]);
-    if (symbols.isEmpty) return;
-    final drawn = await map.addSymbols(symbols, data);
-    _seenMarks = marks;
-    // L 3aleme l jdide btekbar b na3oume.
-    for (final f in const [.7, .95, 1.15, 1.06, 1.0]) {
-      if (fresh.isEmpty) break;
-      await Future<void>.delayed(const Duration(milliseconds: 35));
-      if (!mounted || _map != map) return;
-      await Future.wait([
-        for (final i in fresh) map.updateSymbol(drawn[i], SymbolOptions(iconSize: iconSize * f)),
-      ]);
-    }
-  }
-
-  void _onSymbolTap(Symbol symbol) {
-    // Kabse 3a lawha maftou7a mesh lal map.
-    if (_opened != null || ModalRoute.of(context)?.isCurrent == false) return;
-    final index = (symbol.data?['index'] as num?)?.toInt();
-    if (index == null) return;
-    if (index < _shownPoints.length) _showPoint(_shownPoints[index]);
+    if (_me case final me?) mark('me', 'me', me, z: 4);
+    _markers = markers;
+    _lines = lines;
   }
 
   void _goTo(double lat, double lng, VoidCallback then) {
@@ -1458,10 +1355,15 @@ class _MapPageState extends State<MapPage> {
       InkWell(
         onTap: () => _open('tel:1720'),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
+          padding: EdgeInsets.fromLTRB(20, 4, 20, 12),
           child: Text(tr('التطبيق ليس مصدراً رسمياً. للتأكد اتصل بغرفة التحكم المروري: 1720', 'This app is not an official source. To be sure, call the Traffic Management Center: 1720', 'Application non officielle. Pour vérifier, appelez le centre de gestion du trafic : 1720'),
               style: TextStyle(fontSize: 14, color: Sign.muted, height: 1.6)),
         ),
+      ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Text('${tr('بيانات البحث والطرقات', 'Search and route data', 'Données de recherche et d’itinéraire')}: © OpenStreetMap, Overture Maps',
+            style: TextStyle(fontSize: 12, color: Sign.muted, height: 1.6)),
       ),
     ]);
   }
@@ -1469,11 +1371,8 @@ class _MapPageState extends State<MapPage> {
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
-    final style = _style;
     final wide = _wide;
-    // 3al kbir, l lawha janb l map, mesh fo2a.
-    const side = 464.0;
-    final mapRight = wide ? side : 0.0;
+    final mapRight = wide ? _side : 0.0;
     final top = SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -1492,10 +1391,7 @@ class _MapPageState extends State<MapPage> {
                         key: ValueKey('list $end'),
                         end: end,
                         saved: _saved,
-                        near: () => _me ?? switch (_map?.cameraPosition?.target) {
-                          final at? => (lat: at.latitude, lng: at.longitude),
-                          _ => null,
-                        },
+                        near: () => _me ?? (lat: _view.target.latitude, lng: _view.target.longitude),
                         onPick: _choose,
                         onMap: _pickOnMap,
                         onRemove: _forget,
@@ -1526,33 +1422,38 @@ class _MapPageState extends State<MapPage> {
           // L keyboard byotla3 fo2 l map, w ma bi zi7a.
           resizeToAvoidBottomInset: false,
           body: Stack(children: [
-            if (style != null)
-              Positioned(left: 0, top: 0, bottom: 0, right: mapRight, child: MapLibreMap(
-                key: ValueKey(_styleKey),
-                styleString: style,
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              right: mapRight,
+              child: GoogleMap(
                 initialCameraPosition: _camera,
-                minMaxZoomPreference: const MinMaxZoomPreference(6, 18),
-                trackCameraPosition: true,
+                style: widget.dark ? nightStyle : null,
+                padding: EdgeInsets.only(bottom: _covered),
+                minMaxZoomPreference: const MinMaxZoomPreference(6, 20),
                 rotateGesturesEnabled: false,
                 tiltGesturesEnabled: false,
                 compassEnabled: false,
-                attributionButtonMargins: Point(12, height * _peek + 8),
-                onMapCreated: (map) {
-                  _map = map;
-                  map.onSymbolTapped.add(_onSymbolTap);
-                },
-                onStyleLoadedCallback: _onStyleLoaded,
-                onCameraIdle: _drawShops,
-                onMapClick: (_, at) {
+                mapToolbarEnabled: false,
+                zoomControlsEnabled: false,
+                myLocationButtonEnabled: false,
+                markers: _markers,
+                polylines: _lines,
+                onMapCreated: _mapReady,
+                onCameraMove: (at) => _view = at,
+                onTap: (at) {
                   if (_picking) {
                     _map?.animateCamera(CameraUpdate.newLatLng(at));
                   } else if (_opened != null) {
                     _closeList();
                   }
                 },
-              )),
+              ),
+            ),
             if (_picking)
-              Positioned(left: 0, top: 0, bottom: 0, right: mapRight, child: IgnorePointer(
+              // Nafs l "nos" taba3 l map.
+              Positioned(left: 0, top: 0, bottom: _covered, right: mapRight, child: IgnorePointer(
                 child: Center(
                   child: Container(
                     width: 44,
@@ -1576,7 +1477,7 @@ class _MapPageState extends State<MapPage> {
                 top: 0,
                 bottom: 0,
                 right: 0,
-                width: side,
+                width: _side,
                 child: Material(
                   elevation: 8,
                   color: Sign.surface,

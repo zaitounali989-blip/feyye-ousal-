@@ -66,6 +66,15 @@ asset('LaunchBackground.colorset',
 FileUtils.cp("#{RES}/LaunchScreen.storyboard", "#{APP}/Base.lproj/LaunchScreen.storyboard")
 FileUtils.cp("#{RES}/PrivacyInfo.xcprivacy", "#{APP}/PrivacyInfo.xcprivacy")
 
+# ---- Google Maps ----
+delegate = "#{APP}/AppDelegate.swift"
+swift = File.read(delegate)
+launch = '    return super.application(application, didFinishLaunchingWithOptions'
+abort('AppDelegate.swift tghayyar') unless swift.include?(launch)
+swift.sub!('import UIKit', "import GoogleMaps\nimport UIKit")
+swift.sub!(launch) { "    GMSServices.provideAPIKey(\"#{ENV.fetch('MAPS_KEY', '')}\")\n#{launch}" }
+File.write(delegate, swift)
+
 # ---- Xcode project ----
 project = Xcodeproj::Project.open('ios/Runner.xcodeproj')
 runner = project.targets.find { |t| t.name == 'Runner' }

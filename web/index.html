@@ -15,19 +15,14 @@
   <link rel="apple-touch-icon" href="icons/apple.png">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
-  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-  <!-- Bala hayda, l asma2 l 3arabiye btotla3 ma2loube 3al map. -->
-  <script>maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', false).catch(console.error);</script>
+  <!-- KEY: byen7att wa2t l build. -->
+  <script src="https://maps.googleapis.com/maps/api/js?key=GOOGLE_MAPS_KEY"></script>
   <style>
     body { margin: 0; background: #F4F2EC; color: #1A2430; font-family: system-ui, sans-serif; }
     #wait { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; font-size: 26px; }
     #wait img { width: 88px; margin: 0 auto 16px; }
-    /* Masdar l map: fo2 l lawha 3al telephone. */
-    flt-platform-view, .maplibregl-map { isolation: isolate; }
-    .maplibregl-ctrl-bottom-right { bottom: 34.5vh !important; }
-    @media (min-width: 760px) { .maplibregl-ctrl-bottom-right { bottom: 0 !important; } }
-    flutter-view, .maplibregl-canvas { outline: none; }
+    flt-platform-view { isolation: isolate; }
+    flutter-view { outline: none; }
     @media (prefers-color-scheme: dark) { body { background: #151C23; color: #EDF1F4; } }
   </style>
 </head>
