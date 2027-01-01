@@ -20,7 +20,6 @@ import 'map_style.dart';
 import 'models.dart';
 import 'net.dart';
 import 'places.dart';
-import 'search.dart';
 import 'settings.dart';
 import 'shops.dart';
 import 'theme.dart';
@@ -66,7 +65,7 @@ class _MapPageState extends State<MapPage> {
   Address? _from = Address.here, _to;
 
   /// L la2i7a l maftou7a, w iza 3am ykhtar b ido 3al map.
-  End? _open;
+  End? _opened;
   bool _picking = false;
   int _going = 0;
   bool _planningTrips = false;
@@ -136,7 +135,7 @@ class _MapPageState extends State<MapPage> {
     Alerts.onPush(_refresh).catchError((Object e) => debugPrint('push: $e'));
     if (settings.startTrip) {
       settings.startTrip = false;
-      _open = End.to;
+      _opened = End.to;
     }
     _showSaved();
     _refresh();
@@ -506,7 +505,7 @@ class _MapPageState extends State<MapPage> {
   void _toggle(End end) {
     HapticFeedback.selectionClick();
     setState(() {
-      _open = _open == end && !_picking ? null : end;
+      _opened = _opened == end && !_picking ? null : end;
       _picking = false;
     });
   }
@@ -514,7 +513,7 @@ class _MapPageState extends State<MapPage> {
   void _closeList() {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _open = null;
+      _opened = null;
       _picking = false;
     });
   }
@@ -536,7 +535,7 @@ class _MapPageState extends State<MapPage> {
 
   /// Khtar 3enwen: byen7at deghre, w iza sar fi "men" w "ila", l tari2 btotla3 la7ala.
   void _choose(Address p) {
-    final end = _open;
+    final end = _opened;
     if (end == null) return;
     HapticFeedback.lightImpact();
     var picked = p;
@@ -559,8 +558,10 @@ class _MapPageState extends State<MapPage> {
   void _swap() {
     HapticFeedback.selectionClick();
     setState(() {
-      (_from, _to) = (_to, _from);
-      _open = null;
+      final was = _from;
+      _from = _to;
+      _to = was;
+      _opened = null;
     });
     _go();
   }
@@ -934,7 +935,7 @@ class _MapPageState extends State<MapPage> {
 
   void _onSymbolTap(Symbol symbol) {
     // Kabse 3a lawha maftou7a mesh lal map.
-    if (_open != null || ModalRoute.of(context)?.isCurrent == false) return;
+    if (_opened != null || ModalRoute.of(context)?.isCurrent == false) return;
     final index = (symbol.data?['index'] as num?)?.toInt();
     if (index == null) return;
     if (index < _shownPoints.length) _showPoint(_shownPoints[index]);
@@ -1480,13 +1481,13 @@ class _MapPageState extends State<MapPage> {
                   FromToBar(
                     from: _from,
                     to: _to,
-                    open: _open,
+                    open: _opened,
                     busy: _planning || _locating,
                     onOpen: _toggle,
                     onSwap: _swap,
                     onClear: _to == null && _from != null ? null : _clear,
                   ),
-                  if (_open case final end? when !_picking)
+                  if (_opened case final end? when !_picking)
                       AddressList(
                         key: ValueKey('list $end'),
                         end: end,
@@ -1499,23 +1500,23 @@ class _MapPageState extends State<MapPage> {
                         onMap: _pickOnMap,
                         onRemove: _forget,
                       ),
-                  if (_open == null && _dirs == null) ...[
+                  if (_opened == null && _dirs == null) ...[
                     _tools(),
                     if (_update case final u?) _updateBar(u),
                   ],
                 ])),
               ),
             );
-    final panel = PointerInterceptor(child: MapPickPanel(end: _open ?? End.to, onCancel: () => setState(() => _picking = false), onPlace: _placeSpot));
+    final panel = PointerInterceptor(child: MapPickPanel(end: _opened ?? End.to, onCancel: () => setState(() => _picking = false), onPlace: _placeSpot));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
       child: PopScope(
-        canPop: _open == null && _to == null,
+        canPop: _opened == null && _to == null,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           if (_picking) {
             setState(() => _picking = false);
-          } else if (_open != null) {
+          } else if (_opened != null) {
             _closeList();
           } else {
             _clear();
@@ -1545,7 +1546,7 @@ class _MapPageState extends State<MapPage> {
                 onMapClick: (_, at) {
                   if (_picking) {
                     _map?.animateCamera(CameraUpdate.newLatLng(at));
-                  } else if (_open != null) {
+                  } else if (_opened != null) {
                     _closeList();
                   }
                 },
@@ -1591,7 +1592,7 @@ class _MapPageState extends State<MapPage> {
               )
             else
               top,
-            if (_open == null || _picking)
+            if (_opened == null || _picking)
               Positioned(
                 // Shmel dayman: zerr ma3loumet l map 3al yamin.
                 left: 12,
@@ -1608,7 +1609,7 @@ class _MapPageState extends State<MapPage> {
                       : Icon(Icons.my_location),
                 ))),
               ),
-            if (wide || (_open != null && !_picking))
+            if (wide || (_opened != null && !_picking))
               // Bala hayda, l Stack byesghar la sefer.
               SizedBox.expand()
             else if (_picking)
