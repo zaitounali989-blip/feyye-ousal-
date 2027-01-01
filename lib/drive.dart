@@ -142,6 +142,7 @@ class Drive {
           final then = i + 1 < steps.length ? steps[i + 1] : null;
           if (then != null && then.turn != Turn.arrive && _at[then.at] - _at[next.at] < 60) {
             _early.add(i + 1);
+            _now.add(i + 1);
             say = '$say${tr('، وبعدا ', ', then ', ', puis ')}${sayStep(then, null)}';
           }
         }
