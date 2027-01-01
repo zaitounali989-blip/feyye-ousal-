@@ -24,7 +24,7 @@ start; sleep 30
 # L telephone l wehme marrat bi 3alle2: "Pixel Launcher isn't responding".
 for i in 1 2 3; do tap 'Wait"'; [ -s xy ] || break; sleep 8; done
 tap 'التالي'; tap 'ليس الآن'; tap 'اختر طريقك"'; sleep 25; s 0-list
-typed() { tap 'اكتب اسم'; adb shell input text "$1"; sleep 7; s "$2"; tap "$3"; }
+typed() { adb shell input tap 620 510; sleep 3; adb shell input text "$1"; sleep 7; s "$2"; tap "$3"; }
 typed Hamra 1-typed 'الحمراء'; sleep 3
 tap 'من&#10;'; s 1-from-list; tap 'content-desc="خلدة'; sleep 25; s 1-trip
 adb shell input swipe 540 1500 540 1100 300; sleep 2; tap 'نبّهني'; s 2-permission
@@ -34,9 +34,9 @@ adb shell input keyevent HOME; sleep 2; sleep 5; adb shell "kill -9 \$(pidof $P)
 python3 .github/fake-news.py closed > srv/closures.json
 # Eshara 7a2i2iyye men Supabase/Firebase (cron "push-test" kel d2i2a), l app m2attal w bala ma nsha88el l fa7es l 3ade.
 echo "alive before push: [$(adb shell pidof $P)] $(adb shell date)"
-for i in $(seq 2); do
+for i in 1; do
   adb shell dumpsys notification --noredact | grep -q "NotificationRecord.*pkg=$P" && { echo "PUSH ARRIVED after ~$((i*10-10))s"; break; }
-  sleep 10; [ $i = 2 ] && echo "PUSH DID NOT ARRIVE"
+  sleep 10; [ $i = 1 ] && echo "PUSH DID NOT ARRIVE"
 done
 s 4-push; adb logcat -d | grep -iE "alerts|FLTFire|FirebaseMessaging|flutter" | tail -8
 adb shell date $(date -u -d '+16 min' +%m%d%H%M%Y.%S); sleep 3
