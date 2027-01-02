@@ -1,0 +1,60 @@
+{
+ "checkedAt": "2027-01-02T21:54:17.333Z",
+ "sources": {
+  "لبنان24": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "MTV": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "جنوبية": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "سفير الشمال": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "مركز بيروت للأخبار": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "القناة 23": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "بيروت 24": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "الجديد": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "النهار": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "ليبانون فايلز": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "Leb Economy": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "المدن": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  },
+  "IMLebanon": {
+   "ok": true,
+   "lastSuccessAt": "2027-01-02T21:54:17.333Z"
+  }
+ },
+ "points": [],
+ "alerts": [],
+ "state": {}
+}
